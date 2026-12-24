@@ -15,6 +15,12 @@ item_ids:
 
 Attach the terminal to the side of an ME cable facing a chest or machine. Place the chest or machine directly against the terminal. Once the cable has power and a free channel, open the chest or machine to see ME storage beside it.
 
+## Connect more than one network
+
+Attach parts from different ME networks to different faces of the same container. Each network gets one panel, even if several parts share that network. Storage, filters and crafting requests belong to the panel you use. With recipe viewer search sync enabled, the panels share the viewer’s query.
+
+Click **−** to see the cable color on the **RT** tab. Tabs stack down the left edge of the inventory. For **Alt + left-click**, click the destination panel first. If you haven't selected a panel, the first expanded one receives the stack.
+
 ## Find items
 
 Type in the search field above the slots. Right-click the field to clear it. If Search Sync is available in the terminal settings, turn it on to share the search text between the terminal and your recipe viewer. You can type in either field.

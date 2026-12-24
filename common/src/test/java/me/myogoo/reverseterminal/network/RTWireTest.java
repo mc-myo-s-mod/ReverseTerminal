@@ -14,6 +14,7 @@ import appeng.menu.me.common.GridInventoryEntry;
 import io.netty.buffer.Unpooled;
 import me.myogoo.reverseterminal.RTAction;
 import me.myogoo.reverseterminal.RTStatus;
+import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.FriendlyByteBuf;
 
@@ -122,5 +123,60 @@ final class RTWireTest {
         assertTrue(new RTUpdate(1, 42L, RTUpdate.Kind.OPEN, RTStatus.NONE, supported).supportsPlayerSlotDeposit());
         assertTrue(new RTUpdate(1, 42L, RTUpdate.Kind.RESUME, RTStatus.NONE, supported).supportsPlayerSlotDeposit());
         assertFalse(new RTUpdate(1, 42L, RTUpdate.Kind.DELTA, RTStatus.NONE, supported).supportsPlayerSlotDeposit());
+    }
+    @Test
+    void terminalAnnouncementsCarryIndependentSidesAndCraftingContinuations() {
+        var first = RTUpdate.opening(7, 152, Direction.EAST, 0x31a465, true, 0);
+        var second = RTUpdate.opening(7, 153, Direction.WEST, 0x3356ba, false, -226);
+
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            first.encode(buffer);
+            second.encode(buffer);
+            var opened = RTUpdate.decode(buffer);
+            var resumed = RTUpdate.decode(buffer);
+
+            assertEquals(RTUpdate.Kind.OPEN, opened.kind());
+            assertEquals(RTUpdate.Kind.RESUME, resumed.kind());
+            assertEquals(7, opened.menuId());
+            assertEquals(7, resumed.menuId());
+            assertEquals(152L, opened.session());
+            assertEquals(153L, resumed.session());
+            assertEquals(Direction.EAST.ordinal(), opened.side());
+            assertEquals(Direction.WEST.ordinal(), resumed.side());
+            assertEquals(0x31a465, opened.cableColor());
+            assertEquals(0x3356ba, resumed.cableColor());
+            assertTrue(opened.primary());
+            assertFalse(resumed.primary());
+            assertEquals(0L, opened.previousSession());
+            assertEquals(-226L, resumed.previousSession());
+            assertTrue(opened.supportsPlayerSlotDeposit());
+            assertTrue(resumed.supportsPlayerSlotDeposit());
+            assertFalse(buffer.isReadable());
+        } finally {
+            buffer.release();
+        }
+    }
+
+    @Test
+    void colorChangeAndMalformedAnnouncementsCannotClaimAPanel() {
+        byte[] color = RTUpdate.colorData(0x1234ff);
+        var repaint = new RTUpdate(9, 820, RTUpdate.Kind.COLOR, RTStatus.NONE, color);
+        assertEquals(0x1234ff, repaint.cableColor());
+        assertEquals(-1, repaint.side());
+        assertFalse(repaint.primary());
+
+        var open = RTUpdate.opening(9, 820, Direction.NORTH, 0x1234ff, true, 0);
+        for (int size = 0; size < open.data().length; size++) {
+            var truncated = new RTUpdate(open.menuId(), open.session(), open.kind(), open.status(),
+                    Arrays.copyOf(open.data(), size));
+            assertEquals(-1, truncated.side());
+            assertFalse(truncated.primary());
+            assertEquals(0L, truncated.previousSession());
+        }
+
+        var outOfBounds = open.data().clone();
+        outOfBounds[1] = 6;
+        assertEquals(-1, new RTUpdate(9, 820, RTUpdate.Kind.OPEN, RTStatus.NONE, outOfBounds).side());
     }
 }

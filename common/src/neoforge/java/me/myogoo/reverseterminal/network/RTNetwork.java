@@ -30,7 +30,7 @@ public final class RTNetwork {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("3");
+        var registrar = event.registrar("4");
         registrar.playToServer(Request.TYPE, Request.CODEC, (packet, context) -> {
             if (context.player() instanceof ServerPlayer player) RTSessions.act(player, packet.value);
         });

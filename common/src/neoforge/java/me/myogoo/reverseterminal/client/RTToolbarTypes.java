@@ -17,10 +17,14 @@ final class RTToolbarTypes {
     static final int PITCH = 22;
     static final int ANCHOR_X = 3;
     static final int FOOTPRINT_WIDTH = 21;
-    private static final RTSortSource SORT = RTSortSource.INSTANCE;
+    private final RTSortSource sort;
+    private final Runnable refreshView;
     private final IconButton button;
 
-    RTToolbarTypes(BooleanSupplier backwards, Runnable openOptions, Runnable closeOptions) {
+    RTToolbarTypes(RTSortSource sort, Runnable refreshView, BooleanSupplier backwards, Runnable openOptions,
+            Runnable closeOptions) {
+        this.sort = sort;
+        this.refreshView = refreshView;
         button = new RTTypeSelectionIcon(() -> {
             if (backwards.getAsBoolean() || RTTypeSelectionIcon.shiftDown()) {
                 cycle();
@@ -28,30 +32,30 @@ final class RTToolbarTypes {
             } else {
                 openOptions.run();
             }
-        });
+        }, this::tooltip);
     }
 
     IconButton button() {
         return button;
     }
 
-    static List<Component> tooltip() {
-        var selected = SORT.getSortKeyTypes().stream()
+    private List<Component> tooltip() {
+        var selected = sort.getSortKeyTypes().stream()
                 .map(key -> key.getDescription().getString()).sorted().collect(Collectors.joining(", "));
         return List.of(ButtonToolTips.TypeFilter.text(), Component.literal(selected));
     }
 
-    private static void cycle() {
+    private void cycle() {
         var all = allTypes();
-        var selected = SORT.getSortKeyTypes();
+        var selected = sort.getSortKeyTypes();
         int index = selected.size() == 1 ? all.indexOf(selected.iterator().next()) + 1
                 : selected.size() == all.size() ? 0 : all.size();
-        SORT.setKeyTypes(index < all.size() ? Set.of(all.get(index)) : Set.copyOf(all));
-        RTClientState.refreshView();
+        sort.setKeyTypes(index < all.size() ? Set.of(all.get(index)) : Set.copyOf(all));
+        refreshView.run();
     }
 
     List<RTToolbar.Option> options() {
-        var selected = SORT.getSortKeyTypes();
+        var selected = sort.getSortKeyTypes();
         return allTypes().stream()
                 .map(key -> {
                     boolean checked = selected.contains(key);
@@ -65,14 +69,14 @@ final class RTToolbarTypes {
         return AEKeyTypes.getAll().stream().sorted(Comparator.comparingInt(AEKeyType::getRawId)).toList();
     }
 
-    private static void toggle(AEKeyType key) {
-        var next = new HashSet<>(SORT.getSortKeyTypes());
+    private void toggle(AEKeyType key) {
+        var next = new HashSet<>(sort.getSortKeyTypes());
         if (!next.remove(key)) {
             next.add(key);
         } else if (next.isEmpty()) {
             return;
         }
-        SORT.setKeyTypes(next);
-        RTClientState.refreshView();
+        sort.setKeyTypes(next);
+        refreshView.run();
     }
 }

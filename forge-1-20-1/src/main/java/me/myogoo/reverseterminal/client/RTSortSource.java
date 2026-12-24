@@ -9,13 +9,12 @@ import me.myogoo.reverseterminal.network.RTRequest;
 import appeng.api.config.TypeFilter;
 
 final class RTSortSource implements ISortSource {
-    static final RTSortSource INSTANCE = new RTSortSource();
     private SortOrder sortBy = SortOrder.NAME;
     private SortDir direction = SortDir.ASCENDING;
     private ViewItems view = ViewItems.ALL;
     private TypeFilter typeFilter = TypeFilter.ALL;
 
-    private RTSortSource() {}
+    RTSortSource() {}
 
     @Override public SortOrder getSortBy() { return sortBy; }
     @Override public SortDir getSortDir() { return direction; }

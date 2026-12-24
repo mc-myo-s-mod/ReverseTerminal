@@ -1,11 +1,14 @@
 package me.myogoo.reverseterminal.client;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
@@ -38,15 +41,12 @@ import net.minecraft.world.item.ItemStack;
 
 /** The terminal owns ME interactions. Myotus owns the panel and its lifetime. */
 public abstract class RTOverlay extends FloatingPanel {
-    private static final String ID = "reverseterminal:network";
     private static final Logger LOGGER = LogUtils.getLogger();
 
     private static final Map<String, Function<Screen, List<Rect2i>>> RECIPE_VIEWER_AREAS = new ConcurrentHashMap<>();
-    private record View(String search, boolean linked, int scroll) {}
-    // Native crafting reopens a different menu. A recipe screen can instead reopen the same one.
-    private static View craftingView;
-    private static View sessionView;
-    private static String lastSearch = "";
+    record View(String search, boolean linked, int scroll, boolean minimized, boolean selected) {}
+    // A native crafting screen replaces the entire host menu. Retain no references to it or its repos.
+    private static final Map<Long, View> craftingViews = new HashMap<>();
     private static boolean collectingAreas;
 
     private final AbstractContainerScreen<?> screen;
@@ -54,7 +54,9 @@ public abstract class RTOverlay extends FloatingPanel {
     private final RTTerminalStyle style = new RTTerminalStyle();
     private final AETextField search = style.field(tr("search"));
     private final Scrollbar scrollbar = new Scrollbar(Scrollbar.SMALL);
-    private final RTToolbar toolbar = new RTToolbar();
+    private final RTClientSession session;
+    private final RTToolbar toolbar;
+    private final RTTabPlacement tabs;
     private final AbstractWidget statusButton = RTOverlayGraphics.statusButton(tr("jobs"),
             () -> openCrafting(RTAction.OPEN_CRAFTING_STATUS, -1));
     private int restoredScroll;
@@ -62,6 +64,7 @@ public abstract class RTOverlay extends FloatingPanel {
     private List<PanelRect> hostAreas = List.of();
     private List<Component> tooltip = List.of();
     private int hoveredCell = -1;
+    private RTEntry[] displayed = new RTEntry[0];
     private long filteredRevision = Long.MIN_VALUE;
     private final RTPanelResizeController resize;
     private final String menuType;
@@ -70,52 +73,58 @@ public abstract class RTOverlay extends FloatingPanel {
     private Placement placement;
     private boolean initialFocus;
 
-    RTOverlay(AbstractContainerScreen<?> screen) {
-        this(screen, menuTypeId(screen));
+    RTOverlay(AbstractContainerScreen<?> screen, RTClientSession session) {
+        this(screen, session, menuTypeId(screen, session));
     }
 
-    private static String menuTypeId(AbstractContainerScreen<?> screen) {
+    private static String menuTypeId(AbstractContainerScreen<?> screen, RTClientSession session) {
         try {
             var type = BuiltInRegistries.MENU.getKey(screen.getMenu().getType());
-            return type == null ? null : type.toString();
+            if (type == null) return null;
+            return session.primary ? type.toString() : type + "/side/" + session.side;
         } catch (UnsupportedOperationException ignored) {
             return null; // Unregistered menus keep both size and position screen-local.
         }
     }
 
-    private RTOverlay(AbstractContainerScreen<?> screen, String type) {
-        this(screen, type, new RTPanelResizeController(RTPanelConfig.current(), RTTerminalSettings.maxRows(),
+    private RTOverlay(AbstractContainerScreen<?> screen, RTClientSession session, String type) {
+        this(screen, session, type, new RTPanelResizeController(RTPanelConfig.current(), RTTerminalSettings.maxRows(),
                 RTPanelSizes.get(type)));
     }
 
-    private RTOverlay(AbstractContainerScreen<?> screen, String type, RTPanelResizeController resize) {
+    private RTOverlay(AbstractContainerScreen<?> screen, RTClientSession session, String type, RTPanelResizeController resize) {
         super(resize);
         this.screen = screen;
+        this.session = session;
+        toolbar = new RTToolbar(session.preferences.sort, session::refreshView);
+        tabs = new RTTabPlacement(resize);
+        setPlacement(tabs);
         this.resize = resize;
         menuType = type;
         machineAreas = new RTMachineAreas(screen);
         setHandleHighlightEnabled(false);
-        setCollapsedSize(23, 14);
+        setCollapsedSize(RTTabPlacement.WIDTH, RTTabPlacement.HEIGHT);
         if (type != null) setPositionKey("reverseterminal", type);
         search.setPlaceholder(tr("search_hint"));
         search.setMaxLength(160);
         var config = AEConfig.instance();
         boolean external = RTTerminalSettings.externalSearch();
         var viewer = RTTerminalSettings.linkedViewer();
-        var view = sessionView;
-        sessionView = null;
+        var view = session.view;
+        session.view = null;
         if (view != null) {
+            tabs.minimize(view.minimized());
             search.setValue(view.search());
-            if (viewer != null && view.linked()) sync.publish(viewer, view.search());
+            if (session.primary && viewer != null && view.linked()) sync.publish(viewer, view.search());
             if (view.linked() == (viewer != null)) restoredScroll = view.scroll();
         } else {
-            if (viewer == null && config.isRememberLastSearch()) search.setValue(lastSearch);
-            if (external && config.isClearExternalSearchOnOpen()) sync.publish(viewer, "");
+            if (viewer == null && config.isRememberLastSearch()) search.setValue(session.preferences.lastSearch);
+            if (session.primary && external && config.isClearExternalSearchOnOpen()) sync.publish(viewer, "");
         }
-        initialFocus = config.isAutoFocusSearch() && !external;
+        initialFocus = session.primary && config.isAutoFocusSearch() && !external;
         sync.pull(viewer, search::setValue);
         search.setResponder(value -> {
-            lastSearch = value;
+            session.preferences.lastSearch = value;
             resetSearchScroll();
             sync.publish(RTTerminalSettings.linkedViewer(), value);
         });
@@ -137,43 +146,65 @@ public abstract class RTOverlay extends FloatingPanel {
     }
 
     private View view() {
-        return new View(search.getValue(), sync.linked(), Math.max(restoredScroll, scrollbar.getCurrentScroll()));
+        return new View(search.getValue(), sync.linked(), Math.max(restoredScroll, scrollbar.getCurrentScroll()),
+                tabs.minimized(), RTClientState.isSelected(session));
     }
 
     private void openCrafting(RTAction action, int entryId) {
-        craftingView = view();
+        craftingViews.clear();
+        for (var peer : RTClientState.sessions(screen.getMenu())) {
+            var panel = get(screen, peer);
+            if (panel != null) {
+                // A folded panel does not poll the shared viewer while its sibling is typing.
+                panel.updateSearch();
+                craftingViews.put(peer.token, panel.view());
+            }
+        }
         RTCraftingCursor.begin(screen);
-        RTClientState.send(action, entryId);
+        session.send(action, entryId);
     }
 
-    static void startSession(boolean resume) {
-        sessionView = resume ? craftingView : null;
-        craftingView = null;
+    static View resumeView(long token) {
+        return craftingViews.remove(token);
     }
 
-    static void reset() {
-        FloatingPanels.remove(Minecraft.getInstance().screen, ID);
-        sessionView = null;
+    static void clearViews() {
+        craftingViews.clear();
     }
 
     static void attach(Screen screen) {
-        if (!(screen instanceof AbstractContainerScreen<?> container)
-                || Minecraft.getInstance().screen != screen || !RTClientState.owns(container.getMenu())
-                || FloatingPanels.get(screen, ID).isPresent()) return;
-        FloatingPanels.attach(container, ID, new RTFloatingPanel(container));
+        if (!(screen instanceof AbstractContainerScreen<?> container) || Minecraft.getInstance().screen != screen) return;
+        for (var session : RTClientState.sessions(container.getMenu())) {
+            if (FloatingPanels.get(screen, session.panelId).isEmpty()) {
+                FloatingPanels.attach(container, session.panelId, new RTFloatingPanel(container, session));
+            }
+        }
     }
 
     @Override
     protected void onRemoved() {
         resize.cancel();
         unfocus();
-        sessionView = view();
+        session.view = view();
     }
 
-    private static RTOverlay get(Screen screen) {
-        if (!(screen instanceof AbstractContainerScreen<?> container)
-                || Minecraft.getInstance().screen != screen || !RTClientState.owns(container.getMenu())) return null;
-        return FloatingPanels.get(screen, ID).orElse(null) instanceof RTOverlay panel ? panel : null;
+    private static RTOverlay get(Screen screen, RTClientSession session) {
+        return FloatingPanels.get(screen, session.panelId).orElse(null) instanceof RTOverlay panel
+                && panel.session == session ? panel : null;
+    }
+
+    private static RTOverlay find(Screen screen, Predicate<RTOverlay> filter) {
+        if (!(screen instanceof AbstractContainerScreen<?> container) || Minecraft.getInstance().screen != screen) return null;
+        for (var session : RTClientState.sessions(container.getMenu())) {
+            var panel = get(screen, session);
+            if (panel != null && filter.test(panel)) return panel;
+        }
+        return null;
+    }
+
+    static boolean expanded(Screen screen, RTClientSession session) {
+        var panel = get(screen, session);
+        return panel != null && panel.isVisible() && panel.placement != null;
     }
 
     /**
@@ -194,24 +225,23 @@ public abstract class RTOverlay extends FloatingPanel {
 
     // Myotus already registers the entire panel. Only forward custom host tabs between viewers.
     public static List<Rect2i> hostExclusions(Screen screen) {
-        var overlay = collectingAreas ? null : get(screen);
+        var overlay = collectingAreas ? null : find(screen, panel -> true);
         return overlay == null ? List.of() : overlay.hostAreas.stream().map(RTOverlay::rect).toList();
     }
 
     public static Hit hovered(Screen screen, double x, double y) {
-        var panel = get(screen);
-        if (panel == null || !panel.isVisible() || panel.isCollapsed() || panel.isMoving() || panel.isDragging()
-                || panel.resize.active() || panel.toolbar.popupOpen() || panel.hoveredCell < 0 || panel.hoveredCell != panel.cellAt(x, y)) {
-            return null;
-        }
-        var entry = panel.visibleEntry(panel.hoveredCell);
+        var panel = find(screen, p -> p.isVisible() && p.placement != null && !p.isMoving() && !p.isDragging()
+                && !p.resize.active() && !p.toolbar.popupOpen() && p.hoveredCell >= 0 && p.hoveredCell == p.cellAt(x, y));
+        if (panel == null) return null;
+        var entry = panel.displayedEntry(panel.hoveredCell);
         if (entry == null || (entry.stack().isEmpty() && !(entry.key() instanceof AEFluidKey))) return null;
         return new Hit(entry, rect(panel.placement.cell(panel.hoveredCell)));
     }
 
     @Override
     protected List<PanelRect> obstacles() {
-        if (!isVisible() || isCollapsed()) resize.cancel();
+        if (!isVisible() || placement == null) resize.cancel();
+        updateDock();
         if (resize.configure(RTPanelConfig.current(), RTTerminalSettings.maxRows())) requestLayout();
         if (!resize.active()) resizeFirst = -1;
 
@@ -244,6 +274,43 @@ public abstract class RTOverlay extends FloatingPanel {
         }
     }
 
+    private void updateDock() {
+        int total = 0, later = 0;
+        boolean seenSelf = false;
+        if (!tabs.minimized()) {
+            for (var other : RTClientState.sessions(screen.getMenu())) {
+                if (other == session) {
+                    seenSelf = true;
+                    continue;
+                }
+                var peer = get(screen, other);
+                if (peer != null && peer.tabs.minimized()) {
+                    total++;
+                    if (seenSelf) later++;
+                }
+            }
+        }
+        // Avoid walking large machine inventories each frame when every terminal is open.
+        if (placement != null && !tabs.minimized() && total == 0 && !tabs.hasReservations()) return;
+        if (tabs.updateDock(inventoryEdge(), total, later)) requestLayout();
+    }
+
+    private RTTabPlacement.Edge inventoryEdge() {
+        var host = RTFloatingPanel.hostArea(screen);
+        int left = Integer.MAX_VALUE, top = Integer.MAX_VALUE;
+        for (var slot : screen.getMenu().slots) {
+            // Some machine menus park invisible container slots at the background origin.
+            if (slot.x == 0 && slot.y == 0) continue;
+            int x = host.x() + slot.x, y = host.y() + slot.y;
+            if (x > left || x == left && y >= top) continue;
+            if (x + 16 <= 0 || y + 16 <= 0 || x >= screen.width || y >= screen.height || !slot.isActive()) continue;
+            left = x;
+            top = y;
+        }
+        return left == Integer.MAX_VALUE ? new RTTabPlacement.Edge(host.x(), host.y())
+                : RTTabPlacement.Edge.inventory(host, left, top);
+    }
+
     private static boolean panelArea(List<Rect2i> panels, Rect2i area) {
         if (area == null) return false;
         for (var panel : panels) {
@@ -256,7 +323,8 @@ public abstract class RTOverlay extends FloatingPanel {
     @Override
     protected void onLayout() {
         hoveredCell = -1;
-        if (isCollapsed()) {
+        Arrays.fill(displayed, null);
+        if (isCollapsed() || bounds().width() == RTTabPlacement.WIDTH) {
             resize.cancel();
             resizeFirst = -1;
             initialFocus = false;
@@ -289,16 +357,20 @@ public abstract class RTOverlay extends FloatingPanel {
 
     final void drawTab(RTOverlayGraphics graphics) {
         graphics.background(bounds());
-        style.centered(graphics, Component.literal("RT"), bounds());
+        style.centered(graphics, Component.literal("RT"), bounds(), session.cableColor);
     }
 
     @Override
     protected List<Component> tooltip(int x, int y) {
-        return isCollapsed() ? List.of() : tooltip;
+        return placement == null ? List.of() : tooltip;
     }
 
     final void draw(RTOverlayGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        if (!RTClientState.owns(screen.getMenu())) return;
+        if (RTClientState.ownerOf(session) != screen.getMenu()) return;
+        if (placement == null) {
+            drawTab(graphics);
+            return;
+        }
         var b = placement.body();
         var hiding = placement.minimizeButton();
         hoveredCell = -1;
@@ -340,11 +412,11 @@ public abstract class RTOverlay extends FloatingPanel {
     }
 
     private void drawHeader(RTOverlayGraphics graphics, int x, int y, float partialTick) {
-        var status = RTClientState.crafting();
+        var status = session.crafting();
         var button = placement.craftingTab();
         graphics.drawButton(statusButton, x, y);
         graphics.statusContents(button, status.busy());
-        var message = RTClientState.status();
+        var message = session.status();
         search.setPlaceholder(message != null ? message : tr("search_hint"));
         graphics.field(search, x, y, partialTick);
         if (RTOverlayGraphics.SHOW_MOVE_DOTS) {
@@ -359,12 +431,14 @@ public abstract class RTOverlay extends FloatingPanel {
         int hovered = hoveredCell = cellAt(x, y);
         style.grid(graphics, placement);
         graphics.scrollbar(scrollbar, x, y);
-        for (int index = 0; index < placement.columns() * placement.rows(); ++index) {
+        int cells = placement.columns() * placement.rows();
+        if (displayed.length != cells) displayed = new RTEntry[cells];
+        for (int index = 0; index < cells; ++index) {
             PanelRect cell = placement.cell(index);
             int iconX = cell.x() + 1;
             int iconY = cell.y() + 1;
             if (index == hovered) graphics.fill(new PanelRect(iconX, iconY, 16, 16), style.selection);
-            RTEntry entry = visibleEntry(index);
+            RTEntry entry = displayed[index] = visibleEntry(index);
             if (entry != null) {
                 graphics.keyIcon(entry, iconX, iconY);
                 if (entry.amount() > 0) {
@@ -376,7 +450,7 @@ public abstract class RTOverlay extends FloatingPanel {
                 }
             }
         }
-        RTEntry hoveredEntry = visibleEntry(hovered);
+        RTEntry hoveredEntry = displayedEntry(hovered);
         if (hoveredEntry != null && screen.getMenu().getCarried().isEmpty()) {
             var lines = new ArrayList<>(RTOverlayGraphics.keyTooltip(hoveredEntry));
             if (hoveredEntry.amount() > 0) {
@@ -396,9 +470,29 @@ public abstract class RTOverlay extends FloatingPanel {
                 && !placement.craftingTab().contains(x, y) && !search.isMouseOver(x, y) && !placement.minimizeButton().contains(x, y);
     }
 
+    private void minimize() {
+        tabs.minimize(true);
+        unfocus();
+        requestLayout();
+    }
+
+    private void expand() {
+        if (tabs.needsSpace()) {
+            // On narrow screens let the requested grid take the place of an expanded sibling.
+            var peer = find(screen, panel -> panel != this && panel.isVisible() && panel.placement != null);
+            if (peer != null) peer.minimize();
+        }
+        tabs.minimize(false);
+        requestLayout();
+    }
+
     @Override
     protected void mouseDown(double x, double y, int button) {
-        if (!RTClientState.owns(screen.getMenu()) || placement == null || resize.active()) return;
+        if (RTClientState.ownerOf(session) != screen.getMenu() || resize.active()) return;
+        if (placement == null) {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) expand();
+            return;
+        }
         boolean left = button == GLFW.GLFW_MOUSE_BUTTON_LEFT;
         boolean right = button == GLFW.GLFW_MOUSE_BUTTON_RIGHT;
         if (resize.enabled() && placement.resizeGrip().contains(x, y)) {
@@ -415,7 +509,7 @@ public abstract class RTOverlay extends FloatingPanel {
             return;
         }
         if (left && placement.minimizeButton().contains(x, y)) {
-            setCollapsed(true);
+            minimize();
             return;
         }
         if (toolbar.clickPopup(placement.body(), x, y, button)) return;
@@ -451,14 +545,16 @@ public abstract class RTOverlay extends FloatingPanel {
         // MEStorageScreen asks the carried container first, even over a blank virtual slot.
         // The server repeats validation and leaves the container intact on a failed insertion.
         if (right && canDrain(carried)) {
-            RTClientState.send(RTAction.DRAIN, -1);
+            session.send(RTAction.DRAIN, -1);
             return;
         }
-        var entry = visibleEntry(index);
+        // A repo delta can reorder the grid between rendering and mouse-down. Send the serial
+        // the player saw, never the new occupant of the same cell.
+        var entry = displayedEntry(index);
         boolean hasCarried = !carried.isEmpty();
         boolean nonItem = entry != null && entry.stack().isEmpty();
         if (hasCarried && (left || right) && !nonItem) {
-            RTClientState.send(left ? RTAction.PUT_ALL : RTAction.PUT_ONE, -1);
+            session.send(left ? RTAction.PUT_ALL : RTAction.PUT_ONE, -1);
         } else if (entry != null) {
             if (!hasCarried && entry.craftable()
                     && (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE || (left && (controlDown() || entry.amount() == 0)))) {
@@ -467,12 +563,12 @@ public abstract class RTOverlay extends FloatingPanel {
                 if (nonItem) {
                     if (left) {
                         boolean toPlayer = shiftDown() && !hasCarried && entry.key() instanceof AEFluidKey;
-                        RTClientState.send(toPlayer ? RTAction.QUICK_TAKE : RTAction.FILL, entry.id());
+                        session.send(toPlayer ? RTAction.QUICK_TAKE : RTAction.FILL, entry.id());
                     }
                 } else {
                     var action = left ? (shiftDown() ? RTAction.QUICK_TAKE : RTAction.TAKE_STACK)
                             : (shiftDown() ? RTAction.TAKE_HALF : RTAction.TAKE_ONE);
-                    RTClientState.send(action, entry.id());
+                    session.send(action, entry.id());
                 }
             }
         }
@@ -480,7 +576,7 @@ public abstract class RTOverlay extends FloatingPanel {
 
     @Override
     protected void mouseDrag(double x, double y, int button) {
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return;
+        if (placement == null || button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return;
         if (resize.active()) {
             if (resize.dragTo(x, y)) requestLayout();
             return;
@@ -509,7 +605,7 @@ public abstract class RTOverlay extends FloatingPanel {
 
     @Override
     protected void mouseScroll(double x, double y, double horizontal, double vertical) {
-        if (resize.active() || vertical == 0) return;
+        if (placement == null || resize.active() || vertical == 0) return;
         if (toolbar.handlesInput(x, y)) toolbar.scroll(vertical);
         else if (toolbar.popupOpen()) {
             if (placement.body().contains(x, y) && y >= placement.body().y() + RTPanelLayout.GRID_TOP) {
@@ -524,7 +620,12 @@ public abstract class RTOverlay extends FloatingPanel {
     @Override
     protected void focusChanged(boolean focused) {
         if (!focused) unfocus();
-        else if (screen.getFocused() == search) screen.setFocused(null);
+        else {
+            RTClientState.select(session);
+            var previous = find(screen, other -> other != this && other.search.isFocused());
+            if (previous != null) previous.unfocus();
+            if (screen.getFocused() == search) screen.setFocused(null);
+        }
     }
 
     private void unfocus() {
@@ -533,28 +634,25 @@ public abstract class RTOverlay extends FloatingPanel {
     }
 
     static EditBox editing(Screen screen) {
-        var panel = get(screen);
-        return panel != null && panel.isVisible() && !panel.isCollapsed() && panel.isEditing() ? panel.search : null;
+        var panel = find(screen, p -> p.isVisible() && p.isEditing());
+        return panel == null ? null : panel.search;
     }
 
     static boolean resizing(Screen screen) {
-        var panel = get(screen);
-        return panel != null && panel.resize.active();
+        return find(screen, panel -> panel.resize.active()) != null;
     }
 
     static boolean dismissInitialSearch(Screen screen, int key) {
         if (key != GLFW.GLFW_KEY_ESCAPE) return false;
-        var panel = get(screen);
-        if (panel == null || panel.isFocused() || screen.getFocused() != panel.search || !panel.isEditing()) {
-            return false;
-        }
+        var panel = find(screen, p -> !p.isFocused() && screen.getFocused() == p.search && p.isEditing());
+        if (panel == null) return false;
         // Screen handles Escape before it consults its focused widget.
         panel.unfocus();
         return true;
     }
 
     private boolean isEditing() {
-        return !toolbar.popupOpen() && search.isFocused();
+        return placement != null && !toolbar.popupOpen() && search.isFocused();
     }
 
     @Override
@@ -595,13 +693,17 @@ public abstract class RTOverlay extends FloatingPanel {
         return (int) (localX / RTPanelLayout.CELL) + (int) (localY / RTPanelLayout.CELL) * placement.columns();
     }
 
+    private RTEntry displayedEntry(int cell) {
+        return cell >= 0 && cell < displayed.length ? displayed[cell] : null;
+    }
+
     private RTEntry visibleEntry(int cell) {
         if (cell < 0) {
             return null;
         }
         filter();
         int position = scrollbar.getCurrentScroll() * placement.columns() + cell;
-        return position < filteredSize ? RTClientState.entry(position) : null;
+        return position < filteredSize ? session.entry(position) : null;
     }
 
     private int maxTopRow() {
@@ -610,9 +712,9 @@ public abstract class RTOverlay extends FloatingPanel {
     }
 
     private void filter() {
-        long revision = RTClientState.revision();
+        long revision = session.revision();
         if (filteredRevision != revision) {
-            filteredSize = RTClientState.filter(search.getValue());
+            filteredSize = session.filter(search.getValue());
             filteredRevision = revision;
             updateRange();
             if (restoredScroll > 0 && filteredSize > 0) {

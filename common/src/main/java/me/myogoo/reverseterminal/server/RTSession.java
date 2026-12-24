@@ -2,6 +2,8 @@ package me.myogoo.reverseterminal.server;
 
 import java.util.concurrent.ThreadLocalRandom;
 
+import com.mojang.logging.LogUtils;
+
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.security.IActionSource;
@@ -23,86 +25,93 @@ import net.minecraft.world.item.ItemStack;
 
 final class RTSession {
     private static final byte[] EMPTY = new byte[0];
-    private static final byte[] OPEN_FEATURES = { RTUpdate.FEATURE_PUT_PLAYER_SLOT };
-    final ServerPlayer player;
-    final AbstractContainerMenu menu;
+    private final RTHostSession host;
+    private final ServerPlayer player;
+    private final AbstractContainerMenu menu;
     private final RTTarget target;
     private final IActionSource source;
 
     private IGrid grid;
     private RTInventory inventory;
     private long token;
-    private boolean needsFullInventory;
-    private boolean returning;
-    private int actions;
+    private int color;
+    private boolean failed;
     private RTCraftingStatus lastStatus;
 
-    RTSession(ServerPlayer player, AbstractContainerMenu menu, RTTarget target) {
-        this.player = player;
-        this.menu = menu;
+    RTSession(RTHostSession host, RTTarget target) {
+        this.host = host;
+        player = host.player;
+        menu = host.menu;
         this.target = target;
-        this.source = IActionSource.ofPlayer(player, target.part());
+        source = IActionSource.ofPlayer(player, target.part());
     }
 
-    void resumedFrom(RTTarget previous) {
-        returning = target.block() == previous.block() && target.part() == previous.part();
+    RTTarget target() { return target; }
+    IGrid grid() { return grid; }
+    long token() { return token; }
+
+    IGrid candidateGrid() {
+        return !failed && target.valid(player) ? target.onlineGrid() : null;
     }
 
-    private boolean valid() {
-        return player.containerMenu == menu && target.valid(player)
-                && menu.stillValid(player) && player.containerMenu == menu;
+    boolean matches(long requested) {
+        return grid != null && token == requested;
     }
 
-    boolean tick(long tick) {
-        actions = 0;
-        if (!valid()) return false;
-        var online = target.onlineGrid();
-        if (online != grid) {
+    void sync(IGrid online, long tick, boolean primary, long previous) {
+        if (online != candidateGrid() || !host.current()) {
             close();
-            if (online != null) {
-                grid = online;
-                token = ThreadLocalRandom.current().nextLong();
-                inventory = RTSessions.subscribe(online);
-                needsFullInventory = true;
-                send(returning ? RTUpdate.Kind.RESUME : RTUpdate.Kind.OPEN, RTStatus.NONE, OPEN_FEATURES);
-                returning = false;
-            }
+            return;
         }
-        if (grid == null) return true;
+        int cableColor = target.part().cableColor();
+        boolean opening = grid == null;
+        if (opening) {
+            grid = online;
+            do {
+                token = ThreadLocalRandom.current().nextLong();
+            } while (token == 0);
+            inventory = RTSessions.subscribe(online);
+            color = cableColor;
+            RTNetwork.send(player, RTUpdate.opening(menu.containerId, token, target.side(), color, primary, previous));
+        } else if (color != cableColor) {
+            color = cableColor;
+            send(RTUpdate.Kind.COLOR, RTStatus.NONE, RTUpdate.colorData(color));
+        }
         var view = inventory;
-        if (view == null) return false;
-        var changes = view.update(grid, tick, needsFullInventory);
-        if (changes == null || inventory != view) return false;
-        var status = view.craftingStatus(grid, tick);
+        if (view == null) return;
+        var changes = view.update(online, tick, opening);
+        if (inventory != view || !host.current()) return;
+        if (changes == null) {
+            fail();
+            return;
+        }
+        var status = view.craftingStatus(online, tick);
+        if (inventory != view || !host.current()) return;
         if (!status.equals(lastStatus)) {
             send(RTUpdate.Kind.CRAFTING_STATUS, RTStatus.NONE, status.encode());
             lastStatus = status;
         }
-        needsFullInventory = false;
         if (!changes.isEmpty() && !RTWire.write(player.level().registryAccess(), changes,
                 bytes -> send(RTUpdate.Kind.DELTA, RTStatus.NONE, bytes))) {
             message(RTStatus.SKIPPED);
         }
-        return true;
     }
 
     void act(RTRequest request) {
-        if (grid == null || request.session() != token || request.menuId() != menu.containerId
-                || ++actions > 16 || !valid() || target.onlineGrid() != grid) return;
         var carried = menu.getCarried();
         var action = request.action();
         if (action == RTAction.OPEN_CRAFTING_STATUS || action == RTAction.OPEN_CRAFT_AMOUNT) {
             // A menu switch must never implicitly drop or place a stack from the machine cursor.
             if (!carried.isEmpty()) return;
             if (action == RTAction.OPEN_CRAFTING_STATUS) {
-                RTSessions.openCrafting(player, target, grid, null);
+                RTSessions.openCrafting(host, target, grid, null);
             } else {
                 var key = inventory.resolve(request.entryId());
                 if (key == null || !grid.getCraftingService().isCraftable(key)) {
                     message(RTStatus.UNAVAILABLE);
                     return;
                 }
-                RTSessions.openCrafting(player, target, grid, key);
+                RTSessions.openCrafting(host, target, grid, key);
             }
             return; // Opening an AE2 menu synchronously closes this session.
         }
@@ -224,13 +233,26 @@ final class RTSession {
         return taken > 0;
     }
 
+    void fail() {
+        failed = true;
+        close();
+    }
+
     void close() {
-        lastStatus = null;
         if (grid == null) return;
         RTSessions.unsubscribe(grid, inventory);
+        long closedToken = token;
+        token = 0;
         grid = null;
         inventory = null;
-        if (!player.hasDisconnected()) send(RTUpdate.Kind.CLOSE, RTStatus.NONE, EMPTY);
+        lastStatus = null;
+        if (!player.hasDisconnected()) {
+            try {
+                RTNetwork.send(player, new RTUpdate(menu.containerId, closedToken, RTUpdate.Kind.CLOSE, RTStatus.NONE, EMPTY));
+            } catch (RuntimeException e) {
+                LogUtils.getLogger().debug("Could not send RT terminal closure", e);
+            }
+        }
     }
 
     private void message(RTStatus status) {
@@ -238,6 +260,6 @@ final class RTSession {
     }
 
     private void send(RTUpdate.Kind kind, RTStatus status, byte[] data) {
-        RTNetwork.send(player, new RTUpdate(menu.containerId, token, kind, status, data));
+        if (token != 0 && host.current()) RTNetwork.send(player, new RTUpdate(menu.containerId, token, kind, status, data));
     }
 }

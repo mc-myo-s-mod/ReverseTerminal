@@ -27,44 +27,44 @@ final class RTToolbar {
     // Leave room for the margin and the backing sprite below the last button.
     private static final int BOTTOM_MARGIN = 6;
     static final int FULL_HEIGHT = 4 * RTToolbarTypes.PITCH + BOTTOM_MARGIN;
-    private static final RTSortSource SORT = RTSortSource.INSTANCE;
     private static final int DIVIDER_ALPHA = 0x48000000;
     private static final int HOVER_ALPHA = 0x20000000;
 
     private boolean rightClick;
     private final VerticalButtonBar bar = new VerticalButtonBar();
-    private final RTToolbarTypes types =
-            new RTToolbarTypes(() -> rightClick, () -> toggle(Popup.TYPES), this::closePopup);
+    private final RTToolbarTypes types;
+    private final List<IconButton> controls;
     private final RTTerminalStyle style = new RTTerminalStyle();
     private final AECheckbox checkbox = style.checkbox();
     private final Scrollbar optionScroll = new Scrollbar(Scrollbar.SMALL);
-    private final SettingToggleButton<SortOrder> sortButton = new SettingToggleButton<>(Settings.SORT_BY,
-            SORT.getSortBy(), Platform::isSortOrderAvailable, (button, ignored) -> {
-                if (rightClick) {
-                    SORT.setDirection(SORT.getSortDir() == SortDir.ASCENDING ? SortDir.DESCENDING : SortDir.ASCENDING);
-                } else {
-                    var next = button.getNextValue(false);
-                    button.set(next);
-                    SORT.setOrder(next);
-                }
-                RTClientState.refreshView();
-            });
-    private final List<IconButton> controls = List.of(
-            sortButton,
-            new SettingToggleButton<>(Settings.VIEW_MODE, SORT.getSortDisplay(), (button, ignored) -> {
-                var next = button.getNextValue(rightClick);
-                button.set(next);
-                SORT.setView(next);
-                RTClientState.refreshView();
-            }),
-            types.button(),
-            new ActionButton(ActionItems.TERMINAL_SETTINGS, () -> toggle(Popup.SETTINGS)));
     private int toolbarTop;
     private int toolbarVisible;
     private PanelRect footprint = new PanelRect(0, 0, 0, 0);
     private Popup popup;
 
-    RTToolbar() {
+    RTToolbar(RTSortSource sort, Runnable refreshView) {
+        types = new RTToolbarTypes(sort, refreshView, () -> rightClick, () -> toggle(Popup.TYPES), this::closePopup);
+        var sortButton = new SettingToggleButton<SortOrder>(Settings.SORT_BY,
+                sort.getSortBy(), Platform::isSortOrderAvailable, (button, ignored) -> {
+                    if (rightClick) {
+                        sort.setDirection(sort.getSortDir() == SortDir.ASCENDING ? SortDir.DESCENDING : SortDir.ASCENDING);
+                    } else {
+                        var next = button.getNextValue(false);
+                        button.set(next);
+                        sort.setOrder(next);
+                    }
+                    refreshView.run();
+                });
+        controls = List.of(
+                sortButton,
+                new SettingToggleButton<>(Settings.VIEW_MODE, sort.getSortDisplay(), (button, ignored) -> {
+                    var next = button.getNextValue(rightClick);
+                    button.set(next);
+                    sort.setView(next);
+                    refreshView.run();
+                }),
+                types.button(),
+                new ActionButton(ActionItems.TERMINAL_SETTINGS, () -> toggle(Popup.SETTINGS)));
         // AEBaseScreen.addToLeftToolbar registers its buttons with the same composite widget.
         controls.forEach(bar::add);
     }

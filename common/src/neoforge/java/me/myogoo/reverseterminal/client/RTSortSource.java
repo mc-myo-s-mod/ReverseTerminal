@@ -14,13 +14,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 
 final class RTSortSource implements ISortSource {
-    static final RTSortSource INSTANCE = new RTSortSource();
     private SortOrder sortBy = SortOrder.NAME;
     private SortDir direction = SortDir.ASCENDING;
     private ViewItems view = ViewItems.ALL;
     private Set<AEKeyType> keyTypes;
 
-    private RTSortSource() {}
+    RTSortSource() {}
 
     @Override public SortOrder getSortBy() { return sortBy; }
     @Override public SortDir getSortDir() { return direction; }

@@ -9,7 +9,6 @@ import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
 
 import appeng.api.networking.IGrid;
-import appeng.api.parts.PartHelper;
 import appeng.api.stacks.AEKey;
 import appeng.menu.ISubMenu;
 import appeng.menu.MenuOpener;
@@ -18,9 +17,7 @@ import appeng.menu.me.crafting.CraftAmountMenu;
 import appeng.menu.me.crafting.CraftConfirmMenu;
 import appeng.menu.me.crafting.CraftingStatusMenu;
 import me.myogoo.reverseterminal.network.RTRequest;
-import me.myogoo.reverseterminal.part.ReverseTerminalPart;
 import me.myogoo.reverseterminal.part.RTUpgradeMenu;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -39,7 +36,7 @@ public final class RTSessions {
 
     private record Click(BlockEntity block, InteractionHand hand, BlockHitResult hit) {}
 
-    private record CraftingVisit(RTTarget target, IGrid grid) {
+    private record CraftingVisit(RTTarget target, IGrid grid, RTHostSession.Resume resume) {
         boolean owns(AbstractContainerMenu menu) {
             return (menu instanceof CraftAmountMenu || menu instanceof CraftConfirmMenu || menu instanceof CraftingStatusMenu)
                     && menu instanceof ISubMenu subMenu && subMenu.getHost() == target.part();
@@ -57,9 +54,8 @@ public final class RTSessions {
 
     private static final Map<ServerPlayer, CraftingVisit> CRAFTING = new IdentityHashMap<>();
     private static final Map<ServerPlayer, Click> CLICKS = new IdentityHashMap<>();
-    private static final Map<ServerPlayer, RTSession> ACTIVE = new IdentityHashMap<>();
+    private static final Map<ServerPlayer, RTHostSession> ACTIVE = new IdentityHashMap<>();
     private static final Map<IGrid, RTInventory> INVENTORIES = new IdentityHashMap<>();
-    private static final Direction[] SIDES = Direction.values();
     private static long tick;
 
     private RTSessions() {}
@@ -84,35 +80,19 @@ public final class RTSessions {
         if (block.getLevel() != player.level() || block.isRemoved()
                 || menu instanceof RTUpgradeMenu || menu == player.inventoryMenu || menu != player.containerMenu) return;
 
-        // Multiple attachments never merge networks. Choose the first active side in
-        // vanilla direction order, or remember the first unpowered part until it boots.
-        ReverseTerminalPart selected = null;
-        for (Direction side : SIDES) {
-            var adjacent = block.getBlockPos().relative(side);
-            if (!player.level().hasChunkAt(adjacent)) continue;
-            if (PartHelper.getPart(player.level(), adjacent, side.getOpposite()) instanceof ReverseTerminalPart part) {
-                if (selected == null) selected = part;
-                var node = part.getActionableNode();
-                if (node != null && node.isActive()) {
-                    selected = part;
-                    break;
-                }
-            }
-        }
-        if (selected != null && inBlockUse()) {
-            ACTIVE.put(player, new RTSession(player, menu, new RTTarget(block, selected,
-                    selected.getBlockEntity().getBlockPos().immutable(), click.hand(), click.hit())));
-        }
+        var host = new RTHostSession(player, menu, block, click.hand(), click.hit());
+        if (host.discover() && inBlockUse() && host.current()) ACTIVE.put(player, host);
     }
 
-    static void openCrafting(ServerPlayer player, RTTarget target, IGrid grid, AEKey key) {
+    static void openCrafting(RTHostSession host, RTTarget target, IGrid grid, AEKey key) {
+        var player = host.player;
+        var visit = new CraftingVisit(target, grid, host.resumeState());
         var locator = MenuLocators.forPart(target.part());
         if (key == null) {
             MenuOpener.open(CraftingStatusMenu.TYPE, player, locator);
         } else {
             CraftAmountMenu.open(player, locator, key, key.getAmountPerUnit());
         }
-        var visit = new CraftingVisit(target, grid);
         if (visit.owns(player.containerMenu)) CRAFTING.put(player, visit);
     }
 
@@ -129,7 +109,7 @@ public final class RTSessions {
             try {
                 target.reopen(player);
                 var session = ACTIVE.get(player);
-                if (session != null) session.resumedFrom(target);
+                if (session != null) session.resumedFrom(visit.resume());
             } catch (RuntimeException e) {
                 LOG.warn("Could not reopen the machine after leaving AE2 crafting", e);
             } finally {
@@ -157,7 +137,7 @@ public final class RTSessions {
             session.act(request);
         } catch (RuntimeException e) {
             LOG.warn("Closing RT overlay after a failed network interaction", e);
-            end(player);
+            if (ACTIVE.remove(player, session)) session.close();
         }
     }
 

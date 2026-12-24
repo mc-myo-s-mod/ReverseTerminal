@@ -30,6 +30,10 @@ abstract class ReverseTerminalPartBase extends UpgradeablePart implements IGridT
         if (RTUpgrades.card() != null) getMainNode().addService(IGridTickable.class, this);
     }
 
+    public final int cableColor() {
+        return getColor().mediumVariant;
+    }
+
     @Override
     protected int getUpgradeSlots() {
         return RTUpgrades.card() == null ? 0 : 1;
