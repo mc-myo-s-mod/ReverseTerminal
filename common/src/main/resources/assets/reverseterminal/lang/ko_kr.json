@@ -1,0 +1,18 @@
+{
+  "item.reverseterminal.reverse_terminal": "ME 리버스 터미널",
+  "gui.reverseterminal.search": "ME 저장소 검색",
+  "gui.reverseterminal.search_hint": "검색",
+  "gui.reverseterminal.amount": "저장 수량: %s",
+  "gui.reverseterminal.status.full": "저장 공간 부족",
+  "gui.reverseterminal.status.unavailable": "제작 패턴 없음",
+  "gui.reverseterminal.status.skipped": "일부 아이템 동기화 실패",
+  "gui.reverseterminal.status.container": "용기를 채우거나 비울 수 없음",
+  "gui.reverseterminal.jobs": "자동 제작 현황",
+  "gui.reverseterminal.toolbar.settings": "터미널 설정",
+  "gui.reverseterminal.toolbar.remember": "검색어 기억",
+  "gui.reverseterminal.toolbar.external": "외부 검색",
+  "gui.reverseterminal.toolbar.sync": "검색 동기화",
+  "gui.reverseterminal.toolbar.clear_external": "검색 초기화",
+  "gui.reverseterminal.toolbar.notify": "제작 알림",
+  "gui.reverseterminal.toolbar.pin": "제작품 고정"
+}

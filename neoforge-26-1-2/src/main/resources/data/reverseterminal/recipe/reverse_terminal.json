@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "ae2:terminal",
+    "ae2:annihilation_core",
+    "ae2:formation_core"
+  ],
+  "result": {
+    "id": "reverseterminal:reverse_terminal",
+    "count": 1
+  }
+}

@@ -1,0 +1,13 @@
+def windows = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows')
+def wrapper = windows ? ['cmd.exe', '/d', '/c', 'gradlew.bat'] : ['sh', './gradlew']
+def options = gradle.startParameter.projectProperties.collect { k, v -> "-P${k}=${v}".toString() }
+if (gradle.startParameter.offline) options += '--offline'
+['assemble','build','check','clean','compileJava','test','runClient','runServer','runData'].each { name ->
+    tasks.register(name, Exec) {
+        group = '26.1.2'
+        workingDir projectDir
+        commandLine wrapper + [name, '--console=plain'] + options
+        if (name == 'runServer') standardInput = System.in
+    }
+}
+tasks.matching { it.name != 'clean' }.configureEach { mustRunAfter 'clean' }

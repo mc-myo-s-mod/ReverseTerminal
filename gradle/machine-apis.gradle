@@ -1,0 +1,43 @@
+// Compile against optional integrations without requiring these mods at runtime.
+def machineApiRepository = providers.gradleProperty('rtMachineApiRepository')
+def sophisticatedFile = [
+        '1.20.1': '10109429', // 1.5.44.2519
+        '1.21.1': '8503041',  // 1.4.80.2194
+        '26.1.2': '8815710'   // 1.5.0.2320
+][minecraft_version]
+if (!sophisticatedFile) throw new GradleException("No SophisticatedCore API pinned for ${minecraft_version}")
+
+def appliedFluxFile = [
+        '1.20.1': '10078815', // 1.4.1
+        '1.21.1': '8204513',  // 2.1.5
+        '26.1.2': '8512902'   // 1.0.1
+][minecraft_version]
+if (!appliedFluxFile) throw new GradleException("No AppliedFlux API pinned for ${minecraft_version}")
+
+repositories {
+    maven {
+        url = machineApiRepository.present ? uri(machineApiRepository.get()) : uri('https://cursemaven.com')
+        content {
+            includeModule 'curse.maven', 'sophisticated-core-618298'
+            includeModule 'curse.maven', 'cofh-core-69162'
+            includeModule 'curse.maven', 'applied-flux-965012'
+        }
+        metadataSources {
+            mavenPom()
+            artifact()
+        }
+    }
+}
+
+dependencies {
+    def sophisticated = "curse.maven:sophisticated-core-618298:${sophisticatedFile}"
+    def appliedFlux = "curse.maven:applied-flux-965012:${appliedFluxFile}"
+    if (minecraft_version == '1.20.1') {
+        compileOnly(fg.deobf(sophisticated)) { transitive = false }
+        compileOnly(fg.deobf(appliedFlux)) { transitive = false }
+        compileOnly(fg.deobf('curse.maven:cofh-core-69162:5374122')) { transitive = false }
+    } else {
+        compileOnly(sophisticated) { transitive = false }
+        compileOnly(appliedFlux) { transitive = false }
+    }
+}

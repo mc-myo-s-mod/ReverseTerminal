@@ -1,0 +1,51 @@
+apply from: '../gradle/common.gradle'
+apply from: '../gradle/machine-apis.gradle'
+def modern = java_version == '25'
+sourceSets.main.java.srcDir '../common/src/neoforge/java'
+sourceSets.test {
+    compileClasspath += sourceSets.main.compileClasspath
+    runtimeClasspath += sourceSets.main.runtimeClasspath
+}
+
+neoForge {
+    version = neo_version
+    runs {
+        client {
+            client()
+            gameDirectory = file('run-client')
+        }
+        server {
+            server()
+            gameDirectory = file(project.findProperty('rtServerDir') ?: 'run-server')
+            programArgument '--nogui'
+        }
+        data {
+            if (modern) serverData() else data()
+            gameDirectory = file('run-data')
+            programArguments.addAll '--mod', mod_id, '--all', '--output', file('src/generated/resources').absolutePath,
+                    '--existing', file('src/main/resources').absolutePath,
+                    '--existing', file('../common/src/main/resources').absolutePath
+        }
+    }
+    mods {
+        reverseterminal { sourceSet sourceSets.main }
+    }
+}
+
+dependencies {
+    implementation("me.myogoo:myotus:${myotus_version}") { transitive = false }
+    implementation "org.appliedenergistics:appliedenergistics2:${ae2_version}"
+    implementation "org.appliedenergistics:guideme:${guideme_version}"
+    def emi = modern ? "maven.modrinth:pf-emi:${emi_version}" : "dev.emi:emi-neoforge:${emi_version}"
+    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
+    compileOnly emi
+    compileOnly "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}"
+    compileOnly "dev.architectury:architectury-neoforge:${architectury_version}"
+    if (viewer == 'jei') modDevRuntimeDependencies "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
+    if (viewer == 'emi') modDevRuntimeDependencies emi
+    if (viewer == 'rei') {
+        modDevRuntimeDependencies "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}"
+        modDevRuntimeDependencies "dev.architectury:architectury-neoforge:${architectury_version}"
+        modDevRuntimeDependencies "me.shedaniel.cloth:cloth-config-neoforge:${cloth_version}"
+    }
+}

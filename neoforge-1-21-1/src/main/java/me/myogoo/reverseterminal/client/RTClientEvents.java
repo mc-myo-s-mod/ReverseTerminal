@@ -1,0 +1,56 @@
+package me.myogoo.reverseterminal.client;
+
+import net.neoforged.api.distmarker.Dist;
+import net.minecraft.client.gui.screens.Screen;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+
+@EventBusSubscriber(modid = "reverseterminal", value = Dist.CLIENT)
+public final class RTClientEvents {
+    private RTClientEvents() {
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        RTClientState.clear();
+    }
+
+    // Myotus captures the original button. Suppress a second button pressed over a host slot.
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onSecondaryPress(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (RTOverlay.resizing(event.getScreen())) event.setCanceled(true);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onInventoryDeposit(ScreenEvent.MouseButtonPressed.Pre event) {
+        boolean altOnly = Screen.hasAltDown() && !Screen.hasShiftDown() && !Screen.hasControlDown();
+        if (RTInventoryClicks.press(event.getScreen(), event.getMouseX(), event.getMouseY(), event.getButton(), altOnly)) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public static void onInventoryDepositRelease(ScreenEvent.MouseButtonReleased.Pre event) {
+        if (RTInventoryClicks.release(event.getScreen(), event.getButton())) event.setCanceled(true);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onInitialEscape(ScreenEvent.KeyPressed.Pre event) {
+        if (RTOverlay.resizing(event.getScreen())
+                || RTOverlay.dismissInitialSearch(event.getScreen(), event.getKeyCode())) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void onInit(ScreenEvent.Init.Post event) {
+        RTCraftingCursor.initialized(event.getScreen());
+        RTOverlay.attach(event.getScreen());
+    }
+
+    @SubscribeEvent
+    public static void onClosing(ScreenEvent.Closing event) {
+        RTCraftingCursor.closing(event.getScreen());
+    }
+}

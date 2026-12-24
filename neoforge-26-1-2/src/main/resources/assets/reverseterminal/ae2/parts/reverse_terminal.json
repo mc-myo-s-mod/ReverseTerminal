@@ -1,0 +1,17 @@
+{
+  "model": {
+    "type": "ae2:composite",
+    "models": [
+      {
+        "type": "ae2:model",
+        "model": "reverseterminal:part/reverse_terminal_base"
+      },
+      {
+        "type": "ae2:status_indicator",
+        "active": "reverseterminal:part/reverse_terminal_active",
+        "powered": "reverseterminal:part/reverse_terminal_powered",
+        "unpowered": "reverseterminal:part/reverse_terminal_unpowered"
+      }
+    ]
+  }
+}

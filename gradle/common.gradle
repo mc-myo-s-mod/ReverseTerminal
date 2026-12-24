@@ -1,0 +1,69 @@
+def mod = new Properties()
+project.file('../gradle/mod.properties').withInputStream { mod.load(it) }
+mod.each { key, value -> project.ext.set(key, value) }
+
+group = mod_group_id
+version = mod_version
+base.archivesName = "ReverseTerminal-${minecraft_version}"
+java.toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+repositories {
+    mavenLocal {
+        content { includeModule 'me.myogoo', 'myotus' }
+    }
+    mavenCentral()
+    maven {
+        url = 'https://modmaven.dev'
+        content { includeGroup 'appeng'; includeGroup 'org.appliedenergistics' }
+    }
+    maven {
+        url = 'https://maven.blamejared.com'
+        content { includeGroup 'mezz.jei'; includeGroup 'net.mezzdev.config' }
+    }
+    maven {
+        url = 'https://maven.terraformersmc.com'
+        content { includeGroup 'dev.emi' }
+    }
+    maven {
+        url = 'https://maven.shedaniel.me'
+        content { includeGroup 'me.shedaniel'; includeGroup 'me.shedaniel.cloth' }
+        metadataSources { mavenPom(); artifact() }
+    }
+    maven {
+        url = 'https://maven.architectury.dev'
+        content { includeGroup 'dev.architectury' }
+    }
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
+sourceSets.main {
+    java.srcDir '../common/src/main/java'
+    if (java_version != '25') java.srcDir '../common/src/legacy/java'
+    resources.srcDir '../common/src/main/resources'
+    resources.srcDir 'src/generated/resources'
+}
+sourceSets.test.java.srcDir '../common/src/test/java'
+
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+}
+
+tasks.named('test') { useJUnitPlatform() }
+tasks.named('processResources', ProcessResources).configure {
+    def metadata = mod + [minecraft_version: minecraft_version, loader_range: loader_range,
+                          platform_range: platform_range, ae2_range: ae2_range, myotus_version: myotus_version]
+    inputs.properties metadata
+    filesMatching(['META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) { expand metadata }
+    exclude '.cache/**'
+}
+
+ext.viewer = findProperty('recipe_viewer') ?: 'none'
+if (!(viewer in ['none', 'jei', 'emi', 'rei'])) {
+    throw new GradleException('recipe_viewer must be none, jei, emi or rei')
+}
+tasks.matching { it.name == 'runServer' }.configureEach { standardInput = System.in }

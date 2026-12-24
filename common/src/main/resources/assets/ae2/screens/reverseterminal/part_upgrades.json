@@ -1,0 +1,10 @@
+{
+  "includes": ["../common/common.json", "../common/player_inventory.json"],
+  "generatedBackground": {"width": 176, "height": 120},
+  "text": {
+    "dialog_title": {
+      "text": {"translate": "item.reverseterminal.reverse_terminal"},
+      "position": {"left": 8, "top": 7}
+    }
+  }
+}

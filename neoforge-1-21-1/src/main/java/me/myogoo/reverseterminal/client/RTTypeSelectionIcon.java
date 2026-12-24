@@ -1,0 +1,24 @@
+package me.myogoo.reverseterminal.client;
+
+import java.util.List;
+
+import appeng.client.gui.Icon;
+import appeng.client.gui.widgets.ToggleButton;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+final class RTTypeSelectionIcon extends ToggleButton {
+    RTTypeSelectionIcon(Runnable pressed) {
+        // The item/fluid-only cells in modern AE2's icon atlas are unused placeholders.
+        super(Icon.BACK, Icon.TYPE_FILTER_ALL, ignored -> pressed.run());
+    }
+
+    static boolean shiftDown() {
+        return Screen.hasShiftDown();
+    }
+
+    @Override
+    public List<Component> getTooltipMessage() {
+        return RTToolbarTypes.tooltip();
+    }
+}
