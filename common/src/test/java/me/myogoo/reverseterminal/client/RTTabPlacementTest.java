@@ -17,10 +17,37 @@ class RTTabPlacementTest {
     private static final Edge CORNER = new Edge(152, 51);
 
     @Test
-    void normalAndSteppedInventoriesUseTheStartOfTheirLeftmostColumn() {
-        assertEquals(CORNER, Edge.inventory(HOST, 160, 69));
-        assertEquals(new Edge(152, 117), Edge.inventory(HOST, 160, 135));
-        assertEquals(new Edge(114, 117), Edge.inventory(HOST, 122, 135));
+    void hostWithoutLeftAttachmentsDocksAtTopLeftCorner() {
+        var rightUpgrades = new PanelRect(HOST.right(), HOST.y() + 6, 22, 90);
+        var lowerLeftTab = new PanelRect(HOST.x() - 26, HOST.y() + 137, 26, 26);
+        assertEquals(CORNER, Edge.resolve(HOST, List.of()));
+        assertEquals(CORNER, Edge.resolve(HOST, List.of(rightUpgrades, lowerLeftTab)));
+    }
+
+    @Test
+    void leftMachineTabsAnchorAtTopOfLeftmostColumnInsteadOfGap() {
+        var tabs = List.of(
+                new PanelRect(126, 57, 26, 26),
+                new PanelRect(126, 85, 26, 26),
+                new PanelRect(126, 113, 26, 36),
+                new PanelRect(126, 186, 26, 26));
+        var edge = Edge.resolve(HOST, tabs);
+        assertEquals(new Edge(125, 57), edge);
+        var obstacles = new ArrayList<>(tabs);
+        var first = RTTabPlacement.dock(new PanelPlacement.Context(VIEWPORT, HOST, obstacles), edge).orElseThrow();
+        assertEquals(new PanelRect(105, 57, 20, 20), first);
+        obstacles.add(first);
+        var second = RTTabPlacement.dock(new PanelPlacement.Context(VIEWPORT, HOST, obstacles), edge).orElseThrow();
+        assertEquals(new PanelRect(105, 78, 20, 20), second);
+    }
+
+    @Test
+    void chainedLeftAttachmentsShiftPastBothWhileIgnoringViewportChrome() {
+        var topBar = new PanelRect(0, 0, VIEWPORT.width(), 18);
+        var sidebar = new PanelRect(0, 0, 20, 120);
+        var panel = new PanelRect(126, 57, 26, 80);
+        var subTab = new PanelRect(106, 60, 20, 20);
+        assertEquals(new Edge(105, 60), Edge.resolve(HOST, List.of(topBar, sidebar, panel, subTab)));
     }
 
     @Test
@@ -80,18 +107,19 @@ class RTTabPlacementTest {
     }
 
     @Test
-    void earlierExpandedGridReservesTheRealDockBelowExternalMachineControls() {
+    void earlierExpandedGridReservesTheRealDockBesideExternalMachineControls() {
         var tabs = new RTTabPlacement(RTPanelLayout.grid(new RTPanelConfig(true, RTPanelConfig.MIN_COLUMNS, 3, 9, 3), null));
         var controls = new PanelRect(132, 51, 20, 28);
+        var edge = Edge.resolve(HOST, List.of(controls));
         var context = new PanelPlacement.Context(VIEWPORT, HOST, List.of(controls));
-        var dock = RTTabPlacement.dock(context, CORNER).orElseThrow();
-        assertEquals(80, dock.y());
-        tabs.updateDock(CORNER, 1, 1);
+        var dock = RTTabPlacement.dock(context, edge).orElseThrow();
+        assertEquals(new PanelRect(111, 51, 20, 20), dock);
+        tabs.updateDock(edge, 1, 1);
         var expanded = tabs.place(context).orElseThrow();
         assertFalse(expanded.intersects(dock));
-        assertTrue(tabs.restore(context, 20, 80).stream().noneMatch(dock::intersects));
+        assertTrue(tabs.restore(context, 20, 51).stream().noneMatch(dock::intersects));
         var second = new PanelPlacement.Context(VIEWPORT, HOST, List.of(controls, expanded));
-        assertEquals(dock, RTTabPlacement.dock(second, CORNER).orElseThrow());
+        assertEquals(dock, RTTabPlacement.dock(second, edge).orElseThrow());
     }
 
     @Test

@@ -13,12 +13,35 @@ final class RTTabPlacement implements PanelPlacement {
     private static final int GAP = 1;
     private static final PanelPlacement FALLBACK = PanelPlacement.fixed(WIDTH, HEIGHT);
 
-    /** Absolute outer corner of the section containing the leftmost active inventory column. */
+    /** Dock anchor: tab right edge (left) and starting top edge (top). */
     record Edge(int left, int top) {
-        static Edge inventory(PanelRect host, int slotX, int slotY) {
-            // Slot origins in vanilla inventory frames are inset 8 px horizontally, 18 px below the title.
-            // A stepped screen can start its leftmost column well below the bounding box of the machine.
-            return new Edge(slotX < host.x() ? slotX - 8 : host.x(), Math.max(host.y(), slotY - 18));
+        private static final int ATTACH_GAP = 8;
+
+        static Edge resolve(PanelRect host, Iterable<PanelRect> areas) {
+            int left = host.x();
+            int top = host.y();
+            boolean shifted = false;
+            while (true) {
+                int tabX = left - (shifted ? GAP : 0) - WIDTH;
+                var tab = new PanelRect(tabX, top, WIDTH, HEIGHT);
+                int nextLeft = left;
+                int blockerTop = Integer.MAX_VALUE;
+                for (var area : areas) {
+                    if (area.width() <= 0 || area.height() <= 0) continue;
+                    if (area.x() >= left) continue;
+                    // Only follow elements attached to the host's left side, not distant HUD/viewer chrome.
+                    if (area.right() < left - ATTACH_GAP || area.right() > host.right()) continue;
+                    if (!area.padded(GAP).intersects(tab)) continue;
+                    if (area.x() < nextLeft) nextLeft = area.x();
+                    if (area.y() < blockerTop) blockerTop = area.y();
+                }
+                if (nextLeft == left) {
+                    return new Edge(shifted ? left - GAP : left, top);
+                }
+                left = nextLeft;
+                top = blockerTop;
+                shifted = true;
+            }
         }
     }
 

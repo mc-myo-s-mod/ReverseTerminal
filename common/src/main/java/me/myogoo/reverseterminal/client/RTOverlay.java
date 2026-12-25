@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -242,40 +243,45 @@ public abstract class RTOverlay extends FloatingPanel {
     @Override
     protected List<PanelRect> obstacles() {
         if (!isVisible() || placement == null) resize.cancel();
-        updateDock();
         if (resize.configure(RTPanelConfig.current())) requestLayout();
         if (!resize.active()) resizeFirst = -1;
 
         var areas = new LinkedHashSet<PanelRect>();
         machineAreas.collect(screen, areas);
         hostAreas = List.copyOf(areas);
-        if (RECIPE_VIEWER_AREAS.isEmpty() || collectingAreas) return hostAreas;
-        collectingAreas = true;
-        try {
-            if (RECIPE_VIEWER_AREAS.containsKey("jei") || RECIPE_VIEWER_AREAS.containsKey("rei")) {
-                areas.add(new PanelRect(0, screen.height - 27, 50, 27));
-                areas.add(new PanelRect(screen.width - 27, screen.height - 27, 27, 27));
-            }
-            // A viewer query can return this very panel and its peers. They are already
-            // managed by Myotus, and feeding them back as obstacles makes placement oscillate.
-            var panels = FloatingPanels.exclusionAreas(screen);
-            for (var entry : RECIPE_VIEWER_AREAS.entrySet()) {
-                try {
-                    for (var area : entry.getValue().apply(screen)) {
-                        if (!panelArea(panels, area)) RTMachineAreas.add(areas, area);
-                    }
-                } catch (RuntimeException | LinkageError error) {
-                    RECIPE_VIEWER_AREAS.remove(entry.getKey(), entry.getValue());
-                    LOGGER.warn("Could not read {}'s existing screen exclusions", entry.getKey(), error);
+        var dockAreas = new LinkedHashSet<PanelRect>(areas);
+        if (!RECIPE_VIEWER_AREAS.isEmpty() && !collectingAreas) {
+            collectingAreas = true;
+            try {
+                if (RECIPE_VIEWER_AREAS.containsKey("jei") || RECIPE_VIEWER_AREAS.containsKey("rei")) {
+                    areas.add(new PanelRect(0, screen.height - 27, 50, 27));
+                    areas.add(new PanelRect(screen.width - 27, screen.height - 27, 27, 27));
                 }
+                // A viewer query can return this very panel and its peers. They are already
+                // managed by Myotus, and feeding them back as obstacles makes placement oscillate.
+                var panels = FloatingPanels.exclusionAreas(screen);
+                for (var entry : RECIPE_VIEWER_AREAS.entrySet()) {
+                    boolean hostViewer = !"emi".equals(entry.getKey());
+                    try {
+                        for (var area : entry.getValue().apply(screen)) {
+                            if (panelArea(panels, area)) continue;
+                            RTMachineAreas.add(areas, area);
+                            if (hostViewer) RTMachineAreas.add(dockAreas, area);
+                        }
+                    } catch (RuntimeException | LinkageError error) {
+                        RECIPE_VIEWER_AREAS.remove(entry.getKey(), entry.getValue());
+                        LOGGER.warn("Could not read {}'s existing screen exclusions", entry.getKey(), error);
+                    }
+                }
+            } finally {
+                collectingAreas = false;
             }
-            return List.copyOf(areas);
-        } finally {
-            collectingAreas = false;
         }
+        updateDock(dockAreas);
+        return List.copyOf(areas);
     }
 
-    private void updateDock() {
+    private void updateDock(Set<PanelRect> dockAreas) {
         int total = 0, later = 0;
         boolean seenSelf = false;
         if (!tabs.minimized()) {
@@ -293,23 +299,34 @@ public abstract class RTOverlay extends FloatingPanel {
         }
         // Avoid walking large machine inventories each frame when every terminal is open.
         if (placement != null && !tabs.minimized() && total == 0 && !tabs.hasReservations()) return;
-        if (tabs.updateDock(inventoryEdge(), total, later)) requestLayout();
+        if (tabs.updateDock(dockEdge(dockAreas), total, later)) requestLayout();
     }
 
-    private RTTabPlacement.Edge inventoryEdge() {
+    private RTTabPlacement.Edge dockEdge(Set<PanelRect> areas) {
         var host = RTFloatingPanel.hostArea(screen);
-        int left = Integer.MAX_VALUE, top = Integer.MAX_VALUE;
+        var viewport = new PanelRect(0, 0, screen.width, screen.height);
+        for (var child : screen.children()) {
+            if (child instanceof AbstractWidget w && w.visible && w.getWidth() > 0 && w.getHeight() > 0) {
+                var rect = new PanelRect(w.getX(), w.getY(), w.getWidth(), w.getHeight());
+                if (!host.contains(rect) && viewport.intersects(rect)) areas.add(rect);
+            }
+        }
+        int left = host.x(), top = Integer.MAX_VALUE;
         for (var slot : screen.getMenu().slots) {
             // Some machine menus park invisible container slots at the background origin.
             if (slot.x == 0 && slot.y == 0) continue;
             int x = host.x() + slot.x, y = host.y() + slot.y;
-            if (x > left || x == left && y >= top) continue;
+            if (x >= host.x() || x > left || x == left && y >= top) continue;
             if (x + 16 <= 0 || y + 16 <= 0 || x >= screen.width || y >= screen.height || !slot.isActive()) continue;
             left = x;
             top = y;
         }
-        return left == Integer.MAX_VALUE ? new RTTabPlacement.Edge(host.x(), host.y())
-                : RTTabPlacement.Edge.inventory(host, left, top);
+        if (left < host.x()) {
+            int frameLeft = left - 8;
+            int frameTop = Math.max(host.y(), top - 18);
+            areas.add(new PanelRect(frameLeft, frameTop, host.x() - frameLeft, Math.max(18, top + 17 - frameTop)));
+        }
+        return RTTabPlacement.Edge.resolve(host, areas);
     }
 
     private static boolean panelArea(List<Rect2i> panels, Rect2i area) {
