@@ -2,6 +2,7 @@ apply from: '../gradle/common.gradle'
 apply from: '../gradle/machine-apis.gradle'
 def modern = java_version == '25'
 sourceSets.main.java.srcDir '../common/src/neoforge/java'
+sourceSets.main.resources.srcDir '../common/src/neoforge/resources'
 sourceSets.test {
     compileClasspath += sourceSets.main.compileClasspath
     runtimeClasspath += sourceSets.main.runtimeClasspath
