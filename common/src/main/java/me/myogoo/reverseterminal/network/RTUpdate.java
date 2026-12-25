@@ -15,7 +15,7 @@ public record RTUpdate(int menuId, long session, Kind kind, RTStatus status, byt
     private static final int OPEN_BYTES = 2 + COLOR_BYTES;
     private static final int RESUME_BYTES = OPEN_BYTES + Long.BYTES;
 
-    public enum Kind { OPEN, RESUME, DELTA, CLOSE, MESSAGE, CRAFTING_STATUS, COLOR }
+    public enum Kind { OPEN, RESUME, DELTA, CLOSE, MESSAGE, CRAFTING_STATUS, COLOR, PLAYER_SLOTS }
 
     public static RTUpdate opening(int menuId, long token, Direction side, int color, boolean primary, long previous) {
         var info = ByteBuffer.allocate(previous == 0 ? OPEN_BYTES : RESUME_BYTES);

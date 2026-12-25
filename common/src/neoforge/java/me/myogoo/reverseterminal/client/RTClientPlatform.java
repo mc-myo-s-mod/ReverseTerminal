@@ -13,6 +13,9 @@ import net.neoforged.fml.ModList;
 final class RTClientPlatform {
     static final boolean USE_PROCESSING_TRACK = false;
     // AECheckbox.SIZE is for radio buttons. The switch sprite is wider.
+    static final int TAB_EDGE = 0xff343447;
+    static final int TAB_HIGHLIGHT = 0xffedf0f4;
+    static final int TAB_SHADOW = 0xff63677e;
     static final int CHECKBOX_WIDTH = 22;
     static final int CHECKBOX_HEIGHT = 12;
     static final int RIGHT_BEVEL = 2;

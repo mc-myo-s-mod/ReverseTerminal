@@ -1,6 +1,6 @@
 package me.myogoo.reverseterminal.client;
 
-/** Client limits for a full terminal grid. Screen space and AE2 style can impose lower limits. */
+/** Client limits for the RT grid. Available space can temporarily reduce its size. */
 public record RTPanelConfig(boolean resizable, int minColumns, int minRows, int maxColumns, int maxRows) {
     static final int MIN_COLUMNS = RTPanelMetrics.MIN_COLUMNS;
     static final int MIN_ROWS = 3;

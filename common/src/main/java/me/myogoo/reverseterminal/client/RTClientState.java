@@ -9,6 +9,7 @@ import java.util.Map;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import me.myogoo.myotus.api.client.FloatingPanels;
+import me.myogoo.reverseterminal.network.RTSlotVersions;
 import me.myogoo.reverseterminal.network.RTUpdate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -21,6 +22,7 @@ public final class RTClientState {
     private static final Map<Integer, RTClientSession.Preferences> preferences = new HashMap<>();
     // Menu ids wrap. An old OPEN must never rebind a retired token to the next menu.
     private static final LongLinkedOpenHashSet retired = new LongLinkedOpenHashSet();
+    private static final RTSlotVersions slotVersions = new RTSlotVersions();
     private static long selected;
 
     private RTClientState() {}
@@ -62,7 +64,10 @@ public final class RTClientState {
             if (session != null) {
                 sessions.remove(token);
                 if (token == selected) selected = 0;
-                if (sessions.isEmpty()) owner.clear();
+                if (sessions.isEmpty()) {
+                    owner.clear();
+                    slotVersions.clear();
+                }
                 FloatingPanels.remove(client.screen, session.panelId);
             }
             return;
@@ -87,7 +92,9 @@ public final class RTClientState {
             RTOverlay.attach(client.screen);
         } else if (current) {
             var session = sessions.get(token);
-            if (session != null) session.accept(update);
+            if (session == null) return;
+            if (update.kind() == RTUpdate.Kind.PLAYER_SLOTS) slotVersions.accept(update.data());
+            else session.accept(update);
         }
     }
 
@@ -101,15 +108,16 @@ public final class RTClientState {
 
     static boolean depositPlayerSlot(AbstractContainerMenu menu, Slot slot) {
         if (!owns(menu)) return false;
-        if (sessions.size() == 1) return sessions.get(sessions.firstLongKey()).depositPlayerSlot(slot);
+        int version = slotVersions.get(slot.getContainerSlot());
+        if (version == 0) return false;
         // Never broadcast an inventory click. Prefer the last used expanded grid.
         RTClientSession first = null;
         for (var session : sessions.values()) {
             if (!RTOverlay.expanded(Minecraft.getInstance().screen, session)) continue;
-            if (session.token == selected) return session.depositPlayerSlot(slot);
+            if (session.token == selected) return session.depositPlayerSlot(slot, version);
             if (first == null) first = session;
         }
-        return first != null && first.depositPlayerSlot(slot);
+        return first != null && first.depositPlayerSlot(slot, version);
     }
 
     static void clear() {
@@ -123,6 +131,7 @@ public final class RTClientState {
     private static void closeMenu() {
         var previous = List.copyOf(sessions.values());
         sessions.clear();
+        slotVersions.clear();
         selected = 0;
         owner.clear();
         for (var session : previous) {

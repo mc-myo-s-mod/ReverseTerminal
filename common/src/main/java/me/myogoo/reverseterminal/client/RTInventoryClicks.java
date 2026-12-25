@@ -2,10 +2,12 @@ package me.myogoo.reverseterminal.client;
 
 import java.lang.ref.WeakReference;
 
+import me.myogoo.myotus.api.client.FloatingPanels;
 import me.myogoo.reverseterminal.RTPlayerSlots;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.inventory.Slot;
 import org.lwjgl.glfw.GLFW;
 
 final class RTInventoryClicks {
@@ -21,13 +23,21 @@ final class RTInventoryClicks {
         var player = client.player;
         var menu = container.getMenu();
         if (player == null || client.screen != screen || !RTClientState.owns(menu)) return false;
-        var slot = container.getSlotUnderMouse();
-        if (slot == null || RTPlayerSlots.depositSource(menu, player, slot.index) != slot) return false;
-        // The hovered slot comes from the previous frame. Verify the actual click position.
-        double slotX = x - container.getGuiLeft() - slot.x;
-        double slotY = y - container.getGuiTop() - slot.y;
-        if (slotX < 0 || slotX >= 16 || slotY < 0 || slotY >= 16
-                || !RTClientState.depositPlayerSlot(menu, slot)) return false;
+        if (FloatingPanels.covers(screen, x, y) || container.getChildAt(x, y).isPresent()) return false;
+        // The cached hover can lag behind a fast mouse move. Leave ambiguous overlaps and
+        // the native one-pixel slot gutter to the host screen.
+        double localX = x - container.getGuiLeft();
+        double localY = y - container.getGuiTop();
+        Slot hit = null;
+        for (var slot : menu.slots) {
+            double dx = localX - slot.x;
+            double dy = localY - slot.y;
+            if (dx < -1 || dx >= 17 || dy < -1 || dy >= 17 || !slot.isActive()) continue;
+            if (hit != null || dx < 0 || dx >= 16 || dy < 0 || dy >= 16) return false;
+            hit = slot;
+        }
+        if (hit == null || RTPlayerSlots.depositSource(menu, player, hit.index) != hit
+                || !RTClientState.depositPlayerSlot(menu, hit)) return false;
         depositPress = new WeakReference<>(screen);
         return true;
     }

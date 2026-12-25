@@ -12,7 +12,6 @@ final class RTPanelResizeController implements PanelPlacement {
     private record Drag(double x, double y, PanelRect origin, Size start) {}
 
     private RTPanelConfig config;
-    private int maxRows;
     private Size preferred;
     private PanelPlacement grid;
     private Context context;
@@ -22,18 +21,16 @@ final class RTPanelResizeController implements PanelPlacement {
     private PanelRect preview;
     private PanelRect localAnchor;
 
-    RTPanelResizeController(RTPanelConfig config, int maxRows, Size preferred) {
+    RTPanelResizeController(RTPanelConfig config, Size preferred) {
         this.preferred = preferred;
-        configure(config, maxRows);
+        configure(config);
     }
 
-    boolean configure(RTPanelConfig config, int styleRows) {
-        int rows = Math.min(config.maxRows(), styleRows);
-        if (config.equals(this.config) && maxRows == rows) return false;
+    boolean configure(RTPanelConfig config) {
+        if (config.equals(this.config)) return false;
         this.config = config;
-        maxRows = rows;
         cancel();
-        grid = RTPanelLayout.grid(config, maxRows, preferred);
+        grid = RTPanelLayout.grid(config, preferred);
         return true;
     }
 
@@ -50,7 +47,7 @@ final class RTPanelResizeController implements PanelPlacement {
             // A panel that was only resized has no Myotus move offset. Leave room to grow
             // back into the initial footprint on the next open, even to the left of a machine.
             var anchor = localAnchor != null ? localAnchor
-                    : RTPanelLayout.grid(config, maxRows, null).place(context).orElse(null);
+                    : RTPanelLayout.grid(config, null).place(context).orElse(null);
             if (anchor != null) {
                 var atOrigin = grid.restore(context, anchor.x(), anchor.y());
                 if (localAnchor != null && atOrigin.isPresent()) return atOrigin;
@@ -78,7 +75,7 @@ final class RTPanelResizeController implements PanelPlacement {
             interrupted = true;
             // A tab opened or the viewport changed during a gesture. Never change sides.
             var origin = drag.origin();
-            var smaller = RTPanelLayout.grid(config, maxRows, size(preview))
+            var smaller = RTPanelLayout.grid(config, size(preview))
                     .restore(context, origin.x(), origin.y());
             if (smaller.isEmpty()) return Optional.empty();
             preview = smaller.get();
@@ -103,7 +100,7 @@ final class RTPanelResizeController implements PanelPlacement {
     boolean dragTo(double x, double y) {
         if (!active() || interrupted) return false;
         int columns = dimension(drag.start().columns(), x - drag.x(), config.minColumns(), config.maxColumns());
-        int rows = dimension(drag.start().rows(), y - drag.y(), Math.min(config.minRows(), maxRows), maxRows);
+        int rows = dimension(drag.start().rows(), y - drag.y(), config.minRows(), config.maxRows());
         if (columns == target.columns() && rows == target.rows()) return false;
         target = new Size(columns, rows);
 
@@ -115,12 +112,12 @@ final class RTPanelResizeController implements PanelPlacement {
         while (w < columns && fits(w + 1, h)) w++;
         while (h < rows && fits(w, h + 1)) h++;
         if (w == last.columns() && h == last.rows()) return false;
-        preview = RTPanelLayout.anchored(context, drag.origin(), w, h, maxRows);
+        preview = RTPanelLayout.anchored(context, drag.origin(), w, h, config);
         return true;
     }
 
     private boolean fits(int columns, int rows) {
-        return context.fits(RTPanelLayout.anchored(context, drag.origin(), columns, rows, maxRows));
+        return context.fits(RTPanelLayout.anchored(context, drag.origin(), columns, rows, config));
     }
 
     private static int dimension(int start, double delta, int min, int max) {
@@ -137,7 +134,7 @@ final class RTPanelResizeController implements PanelPlacement {
         localAnchor = preview;
         preferred = new Size(preferred != null && start.columns() == end.columns() ? preferred.columns() : end.columns(),
                 preferred != null && start.rows() == end.rows() ? preferred.rows() : end.rows());
-        grid = RTPanelLayout.grid(config, maxRows, preferred);
+        grid = RTPanelLayout.grid(config, preferred);
         return preferred;
     }
 
@@ -149,6 +146,6 @@ final class RTPanelResizeController implements PanelPlacement {
         cancel();
         preferred = null;
         localAnchor = null;
-        grid = RTPanelLayout.grid(config, maxRows, null);
+        grid = RTPanelLayout.grid(config, null);
     }
 }

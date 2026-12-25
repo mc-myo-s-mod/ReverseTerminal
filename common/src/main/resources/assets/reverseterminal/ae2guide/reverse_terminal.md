@@ -19,7 +19,7 @@ Attach the terminal to the side of an ME cable facing a chest or machine. Place 
 
 Attach parts from different ME networks to different faces of the same container. Each network gets one panel, even if several parts share that network. Storage, filters and crafting requests belong to the panel you use. With recipe viewer search sync enabled, the panels share the viewer’s query.
 
-Click **−** to see the cable color on the **RT** tab. Tabs stack down the left edge of the inventory. For **Alt + left-click**, click the destination panel first. If you haven't selected a panel, the first expanded one receives the stack.
+Click **−** to collapse the panel into a double-arrow button tinted by its cable. Tabs stack down the left edge of the inventory. For **Alt + left-click**, click the destination panel first. If you haven't selected a panel, the first expanded one receives the stack. With all panels collapsed, RT leaves inventory clicks to the machine.
 
 ## Find items
 

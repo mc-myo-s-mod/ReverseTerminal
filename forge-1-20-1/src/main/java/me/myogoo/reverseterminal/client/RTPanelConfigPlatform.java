@@ -27,11 +27,11 @@ public final class RTPanelConfigPlatform {
                 .define("resizable", DEFAULT.resizable());
         MIN_COLUMNS_VALUE = builder.comment("Minimum full grid width in slots. At most maxColumns.")
                 .defineInRange("minColumns", DEFAULT.minColumns(), MIN_COLUMNS, MAX_DIMENSION);
-        MIN_ROWS_VALUE = builder.comment("Minimum full grid height in slots. At most maxRows and AE2's terminal style.")
+        MIN_ROWS_VALUE = builder.comment("Minimum full grid height in slots. At most maxRows.")
                 .defineInRange("minRows", DEFAULT.minRows(), MIN_ROWS, MAX_DIMENSION);
         MAX_COLUMNS_VALUE = builder.comment("Maximum grid width in slots.")
                 .defineInRange("maxColumns", DEFAULT.maxColumns(), MIN_COLUMNS, MAX_DIMENSION);
-        MAX_ROWS_VALUE = builder.comment("Maximum grid height in slots. AE2's style can impose a lower limit.")
+        MAX_ROWS_VALUE = builder.comment("Maximum grid height in slots. Independent of the AE2 terminal height.")
                 .defineInRange("maxRows", DEFAULT.maxRows(), MIN_ROWS, MAX_DIMENSION);
         builder.pop();
         SPEC = builder.build();

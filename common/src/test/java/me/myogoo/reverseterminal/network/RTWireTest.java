@@ -94,11 +94,13 @@ final class RTWireTest {
     }
 
     @Test
-    void playerSlotDepositUsesTheOriginalRequestLayout() {
-        int signature = -281_096_444;
-        int selection = RTRequest.playerSlotSelection(35, signature);
-        assertEquals(-1, RTRequest.playerSlotSelection(-1, signature));
-        assertEquals(-1, RTRequest.playerSlotSelection(4096, signature));
+    void playerSlotDepositRequiresAnIssuedVersion() {
+        int version = 281_096;
+        assertEquals(-1, RTRequest.playerSlotSelection(0, 0));
+        assertEquals(-1, RTRequest.playerSlotSelection(0, RTRequest.MAX_SLOT_VERSION + 1));
+        int selection = RTRequest.playerSlotSelection(35, version);
+        assertEquals(-1, RTRequest.playerSlotSelection(-1, version));
+        assertEquals(-1, RTRequest.playerSlotSelection(4096, version));
         assertEquals(9, RTAction.OPEN_CRAFTING_STATUS.ordinal());
         assertEquals(10, RTAction.PUT_PLAYER_SLOT.ordinal());
         var buffer = new FriendlyByteBuf(Unpooled.buffer());
@@ -106,8 +108,8 @@ final class RTWireTest {
             new RTRequest(31, 42L, RTAction.PUT_PLAYER_SLOT, selection).encode(buffer);
             var request = RTRequest.decode(buffer);
             assertEquals(35, request.playerSlot());
-            assertTrue(request.matchesPlayerSlot(signature));
-            assertFalse(request.matchesPlayerSlot(signature + 1));
+            assertTrue(request.matchesPlayerSlot(version));
+            assertFalse(request.matchesPlayerSlot(version + 1));
             assertFalse(buffer.isReadable());
         } finally {
             buffer.release();

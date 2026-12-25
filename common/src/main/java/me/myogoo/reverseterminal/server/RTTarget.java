@@ -54,16 +54,21 @@ record RTTarget(BlockEntity block, ReverseTerminalPart part, BlockPos cable, Dir
         throw new IllegalStateException("Cannot identify held stack for RT machine return");
     }
 
-    boolean valid(ServerPlayer player) {
+    boolean validMachine(ServerPlayer player) {
         var level = player.level();
         var pos = block.getBlockPos();
-        var facing = side.getOpposite();
         return !player.hasDisconnected() && player.isAlive() && !player.isSpectator()
-                && block.getLevel() == level && !block.isRemoved() && part.getSide() == facing
+                && block.getLevel() == level && !block.isRemoved()
                 && player.distanceToSqr(Vec3.atCenterOf(pos)) <= 64
-                && level.hasChunkAt(pos) && level.hasChunkAt(cable) && level.getBlockEntity(pos) == block
-                && cable.relative(facing).equals(pos) && PartHelper.getPart(level, cable, facing) == part
-                && level.mayInteract(player, pos) && level.mayInteract(player, cable);
+                && level.hasChunkAt(pos) && level.getBlockEntity(pos) == block && level.mayInteract(player, pos);
+    }
+
+    boolean valid(ServerPlayer player) {
+        var level = player.level();
+        var facing = side.getOpposite();
+        return validMachine(player) && part.getSide() == facing && level.hasChunkAt(cable)
+                && cable.relative(facing).equals(block.getBlockPos())
+                && PartHelper.getPart(level, cable, facing) == part && level.mayInteract(player, cable);
     }
 
     IGrid onlineGrid() {

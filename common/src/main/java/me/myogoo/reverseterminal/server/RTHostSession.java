@@ -32,6 +32,7 @@ final class RTHostSession {
 
     final ServerPlayer player;
     final AbstractContainerMenu menu;
+    final RTSlotTracker playerSlots;
     private final BlockEntity block;
     private final InteractionHand hand;
     private final BlockHitResult hit;
@@ -47,6 +48,7 @@ final class RTHostSession {
             BlockHitResult hit) {
         this.player = player;
         this.menu = menu;
+        playerSlots = new RTSlotTracker(player.getInventory());
         this.block = block;
         this.hand = hand;
         this.hit = hit;
@@ -125,6 +127,7 @@ final class RTHostSession {
         // A sibling grid may be rebooting while AE2 reopens the host. Restore each face only once
         // and only if both the original part and the original grid are still present.
         if (returning != null && remainingReturnTicks-- == 0) returning = null;
+        RTSession route = null;
         for (int i = 0; i < terminals.length; i++) {
             if (!current()) return false;
             var grid = selected[i];
@@ -136,9 +139,14 @@ final class RTHostSession {
                         ? old.token() : 0;
                 terminal.sync(grid, tick, terminal.target().side() == primary, oldToken);
                 if (old != null && terminal.grid() == grid) returning[i] = null;
+                if (route == null && terminal.grid() == grid) route = terminal;
             } catch (RuntimeException e) {
                 fail(terminal, e);
             }
+        }
+        if (route != null && current()) {
+            var update = playerSlots.collect(menu, route.token());
+            if (update != null) route.syncPlayerSlots(update);
         }
         return current();
     }
@@ -170,6 +178,7 @@ final class RTHostSession {
 
     void close() {
         closed = true;
+        playerSlots.close(menu);
         for (var terminal : terminals) {
             if (terminal != null) terminal.close();
         }

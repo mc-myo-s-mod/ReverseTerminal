@@ -12,6 +12,9 @@ import net.minecraftforge.fml.ModList;
 
 final class RTClientPlatform {
     static final boolean USE_PROCESSING_TRACK = true;
+    static final int TAB_EDGE = 0xff101012;
+    static final int TAB_HIGHLIGHT = 0xffffffff;
+    static final int TAB_SHADOW = 0xff545454;
     static final int CHECKBOX_WIDTH = 14;
     static final int CHECKBOX_HEIGHT = 14;
     static final int RIGHT_BEVEL = 3;

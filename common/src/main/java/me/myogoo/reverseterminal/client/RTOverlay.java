@@ -88,7 +88,7 @@ public abstract class RTOverlay extends FloatingPanel {
     }
 
     private RTOverlay(AbstractContainerScreen<?> screen, RTClientSession session, String type) {
-        this(screen, session, type, new RTPanelResizeController(RTPanelConfig.current(), RTTerminalSettings.maxRows(),
+        this(screen, session, type, new RTPanelResizeController(RTPanelConfig.current(),
                 RTPanelSizes.get(type)));
     }
 
@@ -183,6 +183,7 @@ public abstract class RTOverlay extends FloatingPanel {
 
     @Override
     protected void onRemoved() {
+        session.setPaused(false);
         resize.cancel();
         unfocus();
         session.view = view();
@@ -204,7 +205,7 @@ public abstract class RTOverlay extends FloatingPanel {
 
     static boolean expanded(Screen screen, RTClientSession session) {
         var panel = get(screen, session);
-        return panel != null && panel.isVisible() && panel.placement != null;
+        return panel != null && panel.isVisible() && !panel.tabs.minimized() && panel.placement != null;
     }
 
     /**
@@ -242,7 +243,7 @@ public abstract class RTOverlay extends FloatingPanel {
     protected List<PanelRect> obstacles() {
         if (!isVisible() || placement == null) resize.cancel();
         updateDock();
-        if (resize.configure(RTPanelConfig.current(), RTTerminalSettings.maxRows())) requestLayout();
+        if (resize.configure(RTPanelConfig.current())) requestLayout();
         if (!resize.active()) resizeFirst = -1;
 
         var areas = new LinkedHashSet<PanelRect>();
@@ -356,8 +357,7 @@ public abstract class RTOverlay extends FloatingPanel {
     }
 
     final void drawTab(RTOverlayGraphics graphics) {
-        graphics.background(bounds());
-        style.centered(graphics, Component.literal("RT"), bounds(), session.cableColor);
+        RTTabIcon.draw(graphics, bounds(), session.cableColor, false);
     }
 
     @Override
@@ -367,8 +367,9 @@ public abstract class RTOverlay extends FloatingPanel {
 
     final void draw(RTOverlayGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (RTClientState.ownerOf(session) != screen.getMenu()) return;
+        session.setPaused(placement != null && !toolbar.popupOpen() && !isEditing() && shiftDown());
         if (placement == null) {
-            drawTab(graphics);
+            RTTabIcon.draw(graphics, bounds(), session.cableColor, bounds().contains(mouseX, mouseY));
             return;
         }
         var b = placement.body();
@@ -387,6 +388,7 @@ public abstract class RTOverlay extends FloatingPanel {
             filter();
             scrollbar.tick();
             drawStorage(graphics, mouseX, mouseY);
+            drawMessage(graphics, mouseY);
         }
 
         if (resize.enabled()) drawResizeGrip(graphics, mouseX, mouseY);
@@ -416,14 +418,34 @@ public abstract class RTOverlay extends FloatingPanel {
         var button = placement.craftingTab();
         graphics.drawButton(statusButton, x, y);
         graphics.statusContents(button, status.busy());
-        var message = session.status();
-        search.setPlaceholder(message != null ? message : tr("search_hint"));
         graphics.field(search, x, y, partialTick);
         if (RTOverlayGraphics.SHOW_MOVE_DOTS) {
             var grip = placement.moveGrip();
             for (int i = 0; i < 3; ++i) {
                 graphics.fill(new PanelRect(grip.x() + grip.width() / 2 - 1, grip.y() + 5 + i * 3, 2, 1), style.text);
             }
+        }
+    }
+
+    private void drawMessage(RTOverlayGraphics graphics, int mouseY) {
+        var message = session.status();
+        if (message == null) return;
+        // Keep the query, scrollbar and hovered row visible, even at the smallest size.
+        var first = placement.cell(0);
+        var last = placement.cell(placement.columns() * placement.rows() - 1);
+        var font = Minecraft.getInstance().font;
+        int width = last.right() - first.x();
+        int height = last.bottom() - first.y();
+        var lines = font.split(message, width - 8);
+        int count = Math.min(lines.size(), (height - RTPanelLayout.CELL - 6) / font.lineHeight);
+        if (count <= 0) return;
+        int h = count * font.lineHeight + 6;
+        int y = mouseY < first.y() + height / 2 ? last.bottom() - h : first.y();
+        graphics.fill(new PanelRect(first.x(), y, width, h), 0xf02b2b40);
+        for (int i = 0; i < count; i++) {
+            var line = lines.get(i);
+            graphics.message(line, first.x() + (width - font.width(line)) / 2,
+                    y + 3 + i * font.lineHeight, 0xfff5f5ff);
         }
     }
 
@@ -534,6 +556,7 @@ public abstract class RTOverlay extends FloatingPanel {
             return;
         }
         unfocus();
+        session.setPaused(shiftDown());
         filter();
         if (placement.track().contains(x, y)) {
             scrollbar.onMouseDown(new Point((int) x, (int) y), button);
@@ -715,7 +738,7 @@ public abstract class RTOverlay extends FloatingPanel {
         long revision = session.revision();
         if (filteredRevision != revision) {
             filteredSize = session.filter(search.getValue());
-            filteredRevision = revision;
+            filteredRevision = session.revision();
             updateRange();
             if (restoredScroll > 0 && filteredSize > 0) {
                 scrollbar.setCurrentScroll(Math.min(restoredScroll, maxTopRow()));

@@ -20,7 +20,7 @@ class RTPanelResizeTest {
     }
 
     private static RTPanelResizeController controller(Size preferred) {
-        return new RTPanelResizeController(RTPanelConfig.DEFAULT, 8, preferred);
+        return new RTPanelResizeController(RTPanelConfig.DEFAULT, preferred);
     }
 
     private static void check(PanelRect bounds, int x, int y, int columns, int rows) {
@@ -39,7 +39,7 @@ class RTPanelResizeTest {
     void onlySlotStepsRelayoutAndBothPlacementPathsStayPinned() {
         var resize = controller(null);
         var original = resize.place(SCREEN).orElseThrow();
-        assertEquals(RTPanelLayout.grid(8).place(SCREEN).orElseThrow(), original);
+        assertEquals(RTPanelLayout.grid(RTPanelConfig.DEFAULT, null).place(SCREEN).orElseThrow(), original);
         resize.begin(original, 200, 180);
         assertFalse(resize.dragTo(193, 185));
         assertTrue(resize.dragTo(182, 180));
@@ -100,7 +100,7 @@ class RTPanelResizeTest {
         var small = screen(555, 220);
         check(resize.restore(small, 420, 90).orElseThrow(), 420, 90, 5, 5);
         check(resize.restore(SCREEN, 420, 90).orElseThrow(), 420, 90, 8, 7);
-        assertTrue(resize.configure(RTPanelConfig.DEFAULT, 3));
+        assertTrue(resize.configure(new RTPanelConfig(true, RTPanelConfig.MIN_COLUMNS, 3, 9, 3)));
         var shortPanel = resize.restore(SCREEN, 420, 90).orElseThrow();
         check(shortPanel, 420, 90, 8, 3);
         resize.begin(shortPanel, 0, 0);
@@ -109,25 +109,44 @@ class RTPanelResizeTest {
         resize.begin(shortPanel, 0, 0);
         assertTrue(resize.dragTo(-36, 0));
         assertEquals(new Size(6, 7), resize.finish());
-        resize.configure(RTPanelConfig.DEFAULT, 8);
+        resize.configure(RTPanelConfig.DEFAULT);
         check(resize.restore(SCREEN, 420, 90).orElseThrow(), 420, 90, 6, 7);
     }
 
     @Test
-    void configuredBoundsAndDisabledResizeRespectStyleAndScreen() {
-        var resize = new RTPanelResizeController(new RTPanelConfig(true, 4, 5, 6, 6), 8, null);
+    void disablingResizePreservesConfiguredRowsAndRespectsScreenSpace() {
+        var resize = new RTPanelResizeController(new RTPanelConfig(true, 4, 5, 6, 6), null);
         var start = resize.restore(SCREEN, 420, 80).orElseThrow();
         check(start, 420, 80, 6, 6);
         resize.begin(start, 0, 0);
         assertTrue(resize.dragTo(-1000, -1000));
         check(resize.place(SCREEN).orElseThrow(), 420, 80, 4, 5);
-        resize.configure(new RTPanelConfig(false, 4, 5, 6, 6), 3);
+        resize.configure(new RTPanelConfig(false, 4, 5, 6, 6));
         assertFalse(resize.active());
-        var compact = resize.restore(SCREEN, 420, 80).orElseThrow();
-        check(compact, 420, 80, 6, 3);
-        resize.begin(compact, 0, 0);
+        var fixed = resize.restore(SCREEN, 420, 80).orElseThrow();
+        check(fixed, 420, 80, 6, 6);
+        resize.begin(fixed, 0, 0);
         assertFalse(resize.active());
         assertTrue(resize.restore(screen(520, 350), 420, 80).isEmpty());
+    }
+
+    @Test
+    void customHeightAppliesToAutoPlacementResizeAndReopen() {
+        var config = new RTPanelConfig(true, 4, 5, 9, 11);
+        var resize = new RTPanelResizeController(config, null);
+        var auto = resize.place(SCREEN).orElseThrow();
+        assertEquals(11, Placement.in(auto).rows());
+        resize.begin(auto, 0, 0);
+        assertFalse(resize.configure(config));
+        assertTrue(resize.active());
+        assertTrue(resize.dragTo(0, -2 * RTPanelLayout.CELL));
+        var saved = resize.finish();
+        assertEquals(new Size(9, 9), saved);
+
+        var reopened = new RTPanelResizeController(config, saved);
+        check(reopened.restore(SCREEN, 420, 80).orElseThrow(), 420, 80, 9, 9);
+        reopened.reset();
+        check(reopened.restore(SCREEN, 420, 80).orElseThrow(), 420, 80, 9, 11);
     }
 
     @Test

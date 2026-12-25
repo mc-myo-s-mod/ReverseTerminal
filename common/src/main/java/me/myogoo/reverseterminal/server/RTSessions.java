@@ -10,6 +10,7 @@ import com.mojang.logging.LogUtils;
 
 import appeng.api.networking.IGrid;
 import appeng.api.stacks.AEKey;
+import appeng.menu.AEBaseMenu;
 import appeng.menu.ISubMenu;
 import appeng.menu.MenuOpener;
 import appeng.menu.locator.MenuLocators;
@@ -53,6 +54,7 @@ public final class RTSessions {
     }
 
     private static final Map<ServerPlayer, CraftingVisit> CRAFTING = new IdentityHashMap<>();
+    private static final Map<ServerPlayer, CraftingVisit> CRAFTING_RETURNS = new IdentityHashMap<>();
     private static final Map<ServerPlayer, Click> CLICKS = new IdentityHashMap<>();
     private static final Map<ServerPlayer, RTHostSession> ACTIVE = new IdentityHashMap<>();
     private static final Map<IGrid, RTInventory> INVENTORIES = new IdentityHashMap<>();
@@ -72,6 +74,7 @@ public final class RTSessions {
     public static void open(Player entity, AbstractContainerMenu menu) {
         if (!(entity instanceof ServerPlayer player)) return;
         var click = CLICKS.remove(player);
+        CRAFTING_RETURNS.remove(player);
         end(player);
         var visit = CRAFTING.get(player);
         if (visit != null && !visit.owns(menu)) CRAFTING.remove(player);
@@ -97,26 +100,29 @@ public final class RTSessions {
     }
 
     public static void returnToMachine(ServerPlayer player, ISubMenu subMenu) {
-        if (player.containerMenu != subMenu) return;
+        var menu = player.containerMenu;
+        if (menu != subMenu) return;
         var visit = CRAFTING.remove(player);
-        if (visit == null || !visit.owns(player.containerMenu) || !visit.valid(player)) {
-            player.closeContainer();
-            return;
-        }
+        finishCraftingVisit(player, menu, visit != null && visit.owns(menu) ? visit : null);
+    }
 
-        var target = visit.target();
-        if (player.containerMenu.getCarried().isEmpty()) {
+    private static void finishCraftingVisit(ServerPlayer player, AbstractContainerMenu menu, CraftingVisit visit) {
+        if (player.hasDisconnected() || player.containerMenu != menu) return;
+        if (visit != null && menu.getCarried().isEmpty()) {
             try {
-                target.reopen(player);
-                var session = ACTIVE.get(player);
-                if (session != null) session.resumedFrom(visit.resume());
+                var target = visit.target();
+                if (target.validMachine(player) && player.containerMenu == menu && menu.getCarried().isEmpty()) {
+                    target.reopen(player);
+                    var session = ACTIVE.get(player);
+                    if (session != null) session.resumedFrom(visit.resume());
+                }
             } catch (RuntimeException e) {
                 LOG.warn("Could not reopen the machine after leaving AE2 crafting", e);
             } finally {
                 CLICKS.remove(player);
             }
         }
-        if (player.containerMenu == subMenu) player.closeContainer();
+        if (player.containerMenu == menu && menu != player.inventoryMenu) player.closeContainer();
     }
 
     private static boolean inBlockUse() {
@@ -143,16 +149,22 @@ public final class RTSessions {
 
     public static void tick() {
         CLICKS.clear();
+        // AE2 can invalidate and close its menu itself before the server post tick.
+        // Wait for vanilla to finish closing before replaying the original block use.
+        for (var player : List.copyOf(CRAFTING_RETURNS.keySet())) {
+            var visit = CRAFTING_RETURNS.remove(player);
+            if (visit != null) finishCraftingVisit(player, player.inventoryMenu, visit);
+        }
         // Close events are also fired between the amount and confirmation menus.
         // Check the settled menu here so that the return target survives that transition.
         for (var player : List.copyOf(CRAFTING.keySet())) {
             var visit = CRAFTING.get(player);
             if (visit == null) continue;
-            if (!visit.owns(player.containerMenu)) {
-                CRAFTING.remove(player);
-            } else if (!visit.valid(player)) {
-                CRAFTING.remove(player);
-                if (!player.hasDisconnected()) player.closeContainer();
+            var menu = player.containerMenu;
+            if (!visit.owns(menu)) {
+                CRAFTING.remove(player, visit);
+            } else if (!visit.valid(player) && CRAFTING.remove(player, visit)) {
+                finishCraftingVisit(player, menu, visit);
             }
         }
         if (ACTIVE.isEmpty()) return;
@@ -173,6 +185,14 @@ public final class RTSessions {
         if (entity instanceof ServerPlayer player) {
             var session = ACTIVE.get(player);
             if (session != null && session.menu == menu) end(player);
+
+            // A user closing a valid menu should stay in the world. AE2 sets this flag
+            // when the terminal part disappears while one of its crafting menus is open.
+            var visit = CRAFTING.get(player);
+            if (visit != null && visit.owns(menu) && menu instanceof AEBaseMenu aeMenu
+                    && !aeMenu.isValidMenu() && !visit.valid(player) && CRAFTING.remove(player, visit)) {
+                CRAFTING_RETURNS.put(player, visit);
+            }
         }
     }
 
@@ -180,6 +200,7 @@ public final class RTSessions {
         if (entity instanceof ServerPlayer player) {
             CLICKS.remove(player);
             CRAFTING.remove(player);
+            CRAFTING_RETURNS.remove(player);
             end(player);
         }
     }
@@ -200,6 +221,7 @@ public final class RTSessions {
     public static void stop() {
         CLICKS.clear();
         CRAFTING.clear();
+        CRAFTING_RETURNS.clear();
         ACTIVE.clear();
         INVENTORIES.clear();
     }

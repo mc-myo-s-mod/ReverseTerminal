@@ -9,9 +9,6 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 
 repositories {
-    mavenLocal {
-        content { includeModule 'me.myogoo', 'myotus' }
-    }
     mavenCentral()
     maven {
         url = 'https://modmaven.dev'

@@ -14,10 +14,6 @@ import static me.myogoo.reverseterminal.client.RTToolbar.tr;
 final class RTTerminalSettings {
     private RTTerminalSettings() {}
 
-    static int maxRows() {
-        return Math.max(RTPanelConfig.MIN_ROWS, AEConfig.instance().getTerminalStyle().getRows(RTPanelConfig.current().maxRows()));
-    }
-
     static boolean externalSearch() {
         return AEConfig.instance().isUseExternalSearch() && RTViewerSearch.current() != null;
     }

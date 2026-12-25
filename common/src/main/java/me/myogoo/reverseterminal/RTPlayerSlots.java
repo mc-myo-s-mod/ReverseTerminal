@@ -1,6 +1,5 @@
 package me.myogoo.reverseterminal;
 
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -22,11 +21,5 @@ public final class RTPlayerSlots {
         var stack = inventory.getItem(index);
         // Ignore virtual or special-purpose slots even when they wrap the player inventory.
         return !stack.isEmpty() && slot.getItem() == stack && slot.mayPlace(stack) ? slot : null;
-    }
-
-    // A stale-click guard, never a source of item type or quantity for the transfer.
-    public static int stackSignature(ItemStack stack) {
-        int item = BuiltInRegistries.ITEM.getKey(stack.getItem()).hashCode();
-        return (item * 31 + stack.getCount()) * 31 + stack.getDamageValue();
     }
 }

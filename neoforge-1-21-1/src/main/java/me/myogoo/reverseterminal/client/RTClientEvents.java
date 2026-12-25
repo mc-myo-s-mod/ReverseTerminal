@@ -1,8 +1,8 @@
 package me.myogoo.reverseterminal.client;
 
 import net.neoforged.api.distmarker.Dist;
-import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -25,8 +25,18 @@ public final class RTClientEvents {
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onMouseButton(InputEvent.MouseButton.Pre event) {
+        RTClickModifiers.capture(event.getButton(), event.getAction(), event.getModifiers());
+    }
+
+    @SubscribeEvent
+    public static void onMouseButtonEnd(InputEvent.MouseButton.Post event) {
+        RTClickModifiers.clear();
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onInventoryDeposit(ScreenEvent.MouseButtonPressed.Pre event) {
-        boolean altOnly = Screen.hasAltDown() && !Screen.hasShiftDown() && !Screen.hasControlDown();
+        boolean altOnly = RTClickModifiers.consume(event.getScreen());
         if (RTInventoryClicks.press(event.getScreen(), event.getMouseX(), event.getMouseY(), event.getButton(), altOnly)) {
             event.setCanceled(true);
         }

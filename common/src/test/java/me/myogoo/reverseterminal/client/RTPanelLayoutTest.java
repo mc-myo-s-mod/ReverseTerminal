@@ -13,7 +13,7 @@ import me.myogoo.myotus.api.client.PanelRect;
 import me.myogoo.reverseterminal.client.RTPanelLayout.Placement;
 
 final class RTPanelLayoutTest {
-    private static final PanelPlacement GRID = RTPanelLayout.grid(8);
+    private static final PanelPlacement GRID = RTPanelLayout.grid(RTPanelConfig.DEFAULT, null);
 
     private static PanelPlacement.Context context(int w, int h, PanelRect host, PanelRect... obstacles) {
         return new PanelPlacement.Context(new PanelRect(0, 0, w, h), host, List.of(obstacles));
@@ -66,7 +66,7 @@ final class RTPanelLayoutTest {
     @Test
     void shortGridReservesTheEntireBarOrMakesItScrollable() {
         var host = new PanelRect(152, 51, 176, 166);
-        var panel = RTPanelLayout.grid(3).place(context(480, 270, host)).orElseThrow();
+        var panel = RTPanelLayout.grid(new RTPanelConfig(true, RTPanelConfig.MIN_COLUMNS, 3, 9, 3), null).place(context(480, 270, host)).orElseThrow();
         var grid = Placement.in(panel);
         assertEquals(3, grid.rows());
         assertEquals(RTToolbar.FULL_HEIGHT, grid.body().height());
@@ -85,10 +85,11 @@ final class RTPanelLayoutTest {
         var host = new PanelRect(33, 7, 178, 141);
         var small = context(244, 155, host);
         assertTrue(GRID.place(small).isEmpty());
-        assertTrue(small.fits(PanelPlacement.fixed(23, 14).place(small).orElseThrow()));
+        var tab = PanelPlacement.fixed(RTTabPlacement.WIDTH, RTTabPlacement.HEIGHT);
+        assertTrue(small.fits(tab.place(small).orElseThrow()));
         var none = context(178, 141, new PanelRect(0, 0, 178, 141));
         assertTrue(GRID.place(none).isEmpty());
-        assertTrue(PanelPlacement.fixed(23, 14).place(none).isEmpty());
+        assertTrue(tab.place(none).isEmpty());
     }
 
     @Test
@@ -110,7 +111,7 @@ final class RTPanelLayoutTest {
     void craftingTabAndMinimizeButtonStayInsideInteractiveBounds() {
         var space = context(650, 340, new PanelRect(232, 80, 176, 166));
         for (int columns : List.of(RTPanelConfig.MIN_COLUMNS, 5, 9)) {
-            var bounds = RTPanelLayout.grid(RTPanelConfig.DEFAULT, 8, new RTPanelSizes.Size(columns, 3))
+            var bounds = RTPanelLayout.grid(RTPanelConfig.DEFAULT, new RTPanelSizes.Size(columns, 3))
                     .place(space).orElseThrow();
             var panel = Placement.in(bounds);
             var tab = panel.craftingTab();
@@ -163,17 +164,18 @@ final class RTPanelLayoutTest {
     }
 
     @Test
-    void allTerminalHeightsReserveRoomForHeaderAndScrollTrack() {
+    void configuredHeightsReserveRoomForHeaderAndScrollTrack() {
         var space = context(640, 340, new PanelRect(232, 80, 176, 166));
-        for (int rows : List.of(3, 4, 6, 8)) {
-            var panel = Placement.in(RTPanelLayout.grid(rows).place(space).orElseThrow());
+        for (int rows : List.of(3, 4, 5, 6, 7, 8, 11)) {
+            var config = new RTPanelConfig(true, RTPanelConfig.MIN_COLUMNS, 3, 9, rows);
+            var panel = Placement.in(RTPanelLayout.grid(config, null).place(space).orElseThrow());
             assertEquals(9, panel.columns());
             assertEquals(rows, panel.rows());
             assertEquals(22, panel.cell(0).y() - panel.body().y());
             assertEquals(18 * rows, panel.track().height());
             assertEquals(4 + RTClientPlatform.CONTENT_RIGHT_MARGIN, panel.body().right() - panel.track().right());
             assertEquals(2, panel.track().x() - panel.cell(rows * 9 - 1).right());
-            // AE2 Small can leave more room to accommodate the full toolbar.
+            // A three-row limit can leave extra room for the full toolbar.
             assertTrue(panel.body().bottom() - panel.track().bottom() >= RTPanelLayout.FOOTER);
             assertEquals(RTPanelLayout.FOOTER, panel.resizeGrip().height());
             assertTrue(panel.body().contains(panel.resizeGrip()));

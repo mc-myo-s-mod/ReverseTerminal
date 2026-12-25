@@ -8,9 +8,9 @@ import me.myogoo.myotus.api.client.PanelRect;
 
 /** A minimized terminal is a compact Myotus panel, so its visual, input and viewer bounds stay identical. */
 final class RTTabPlacement implements PanelPlacement {
-    static final int WIDTH = 23;
-    static final int HEIGHT = 14;
-    private static final int GAP = 2;
+    static final int WIDTH = 20;
+    static final int HEIGHT = 20;
+    private static final int GAP = 1;
     private static final PanelPlacement FALLBACK = PanelPlacement.fixed(WIDTH, HEIGHT);
 
     /** Absolute outer corner of the section containing the leftmost active inventory column. */
@@ -86,7 +86,7 @@ final class RTTabPlacement implements PanelPlacement {
     }
 
     static Optional<PanelRect> dock(Context context, Edge edge) {
-        int x = edge.left() - WIDTH - GAP;
+        int x = edge.left() - WIDTH;
         int y = Math.max(context.viewport().y(), edge.top());
         int bottom = context.viewport().bottom();
         // Myotus includes already placed panels in obstacles, in attachment order (independent of focus).

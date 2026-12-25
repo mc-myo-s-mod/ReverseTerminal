@@ -3,3 +3,10 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.141'
 }
 apply from: '../gradle/neo.gradle'
+
+repositories {
+    exclusiveContent {
+        forRepository { mavenCentral() }
+        filter { includeModule 'me.myogoo', 'myotus' }
+    }
+}

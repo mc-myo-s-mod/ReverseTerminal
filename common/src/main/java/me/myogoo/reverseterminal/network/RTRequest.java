@@ -6,19 +6,19 @@ import net.minecraft.network.FriendlyByteBuf;
 public record RTRequest(int menuId, long session, RTAction action, int entryId) {
     private static final int SLOT_BITS = 12;
     private static final int SLOT_MASK = (1 << SLOT_BITS) - 1;
-    private static final int SIGNATURE_MASK = Integer.MAX_VALUE >>> SLOT_BITS;
+    static final int MAX_SLOT_VERSION = Integer.MAX_VALUE >>> SLOT_BITS;
 
-    public static int playerSlotSelection(int slot, int stackSignature) {
-        if (slot < 0 || slot > SLOT_MASK) return -1;
-        return ((stackSignature & SIGNATURE_MASK) << SLOT_BITS) | slot;
+    public static int playerSlotSelection(int slot, int version) {
+        if (slot < 0 || slot > SLOT_MASK || version <= 0 || version > MAX_SLOT_VERSION) return -1;
+        return (version << SLOT_BITS) | slot;
     }
 
     public int playerSlot() {
         return action == RTAction.PUT_PLAYER_SLOT && entryId >= 0 ? entryId & SLOT_MASK : -1;
     }
 
-    public boolean matchesPlayerSlot(int stackSignature) {
-        return playerSlot() >= 0 && entryId == playerSlotSelection(playerSlot(), stackSignature);
+    public boolean matchesPlayerSlot(int version) {
+        return playerSlot() >= 0 && entryId == playerSlotSelection(playerSlot(), version);
     }
 
     public void encode(FriendlyByteBuf buffer) {

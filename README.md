@@ -17,7 +17,7 @@ Open a barrel, take oak logs from your ME network, and put them straight into th
 
 ## Installation
 
-Install **Reverse Terminal**, **Applied Energistics 2** ([CurseForge](https://www.curseforge.com/minecraft/mc-mods/applied-energistics-2) · [Modrinth](https://modrinth.com/mod/ae2)) and **Myotus Lib** ([CurseForge](https://www.curseforge.com/minecraft/mc-mods/myotus-lib) · [Modrinth](https://modrinth.com/mod/myotus-lib)) on both the client and server. Use matching Minecraft, loader and RT versions. RT 0.5.0 uses a new network protocol and requires an update on both sides. Myotus must include the Floating GUI API. Recipe viewers and machine mods are optional.
+Install **Reverse Terminal**, **Applied Energistics 2** ([CurseForge](https://www.curseforge.com/minecraft/mc-mods/applied-energistics-2) · [Modrinth](https://modrinth.com/mod/ae2)) and **Myotus Lib** ([CurseForge](https://www.curseforge.com/minecraft/mc-mods/myotus-lib) · [Modrinth](https://modrinth.com/mod/myotus-lib)) on both the client and server. Use matching Minecraft, loader and RT versions. RT 0.6.0 uses a new network protocol and requires an update on both sides. Myotus must include the Floating GUI API. Recipe viewers and machine mods are optional.
 
 ## Set up your first terminal
 
@@ -31,7 +31,7 @@ The part uses **0.5 AE/t** while idle. For a multiblock, attach the part to the 
 
 Attach parts from different ME networks to different faces of the same container. Each network gets one panel, even if several parts share that network. Storage, filters and crafting requests belong to the panel you use. With recipe viewer search sync enabled, the panels share the viewer’s query.
 
-Click **−** to see the cable color on the **RT** tab. Tabs stack down the left edge of the inventory. For **Alt + left-click**, click the destination panel first. If you haven't selected a panel, the first expanded one receives the stack.
+Click **−** to collapse the panel into a double-arrow button tinted by its cable. Tabs stack down the left edge of the inventory. For **Alt + left-click**, click the destination panel first. If you haven't selected a panel, the first expanded one receives the stack. With all panels collapsed, RT leaves inventory clicks to the machine.
 
 ## Using the terminal
 
@@ -57,7 +57,7 @@ RT looks for room around the open container. Drag the gap between the search fie
 - Middle-click the gap beside the search field to reset both position and size.
 - Layouts are saved by menu type. A barrel and a small chest share a layout because both use `minecraft:generic_9x3`.
 
-The client config at `config/reverseterminal-client.toml` controls resizing and grid limits. The default minimum is 4 columns on 1.20.1 and 1.21.1, and 3 on 26.1.2. All three default to a maximum of 9 columns and 8 rows. The AE2 terminal height setting can limit rows further.
+The client config at `config/reverseterminal-client.toml` controls resizing and grid limits. The default minimum is 4 columns on 1.20.1 and 1.21.1, and 3 on 26.1.2. All three default to a maximum of 9 columns and 8 rows. RT uses its own row limits and the space available on screen. Changing AE2’s terminal style leaves the floating panel height unchanged.
 
 ## Compatibility
 
@@ -83,15 +83,15 @@ Check the direction of the part, ME power and channel availability, then close a
 
 ## Building from source
 
-These are the build inputs for [RT 0.5.0](gradle/mod.properties). The module links point to the exact dependency settings.
+These are the build inputs for [RT 0.6.0](gradle/mod.properties). The module links point to the exact dependency settings.
 
 | Minecraft | Loader | Java | AE2 | Myotus |
 | --- | --- | --- | --- | --- |
 | [1.20.1](forge-1-20-1/gradle.properties) | Forge 47.4.17 | 17 | 15.4.10 | `15.2.0` |
 | [1.21.1](neoforge-1-21-1/gradle.properties) | NeoForge 21.1.219 | 21 | 19.2.17 | `19.2.0` |
-| [26.1.2](neoforge-26-1-2/gradle.properties) | NeoForge 26.1.2.100 | 25 | 26.1.10-beta | `26.2.0` |
+| [26.1.2](neoforge-26-1-2/gradle.properties) | NeoForge 26.1.2.100 | 25 | 26.1.10-beta | `26.1.0` |
 
-Run the root wrapper with JDK 21 and make Java 17, 21 and 25 available as toolchains. Publish the matching `me.myogoo:myotus` releases to your local Maven repository first. The root build forwards 26.1.2 tasks to that module’s Gradle 9 wrapper.
+Run the root wrapper with JDK 21 and make Java 17, 21 and 25 available as toolchains. Myotus is available from Maven Central. The root build forwards 26.1.2 tasks to that module’s Gradle 9 wrapper.
 
 ```powershell
 cmd.exe /c "gradlew.bat compileJava test build --console=plain"

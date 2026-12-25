@@ -25,34 +25,30 @@ final class RTPanelLayout {
 
     private RTPanelLayout() {}
 
-    static PanelPlacement grid(int maxRows) {
-        return grid(RTPanelConfig.DEFAULT, maxRows, null);
-    }
-
-    static PanelPlacement grid(RTPanelConfig config, int maxRows, Size preferred) {
-        int minRows = Math.min(config.minRows(), maxRows);
+    static PanelPlacement grid(RTPanelConfig config, Size preferred) {
         int columnLimit = preferred == null ? config.maxColumns()
                 : Math.max(config.minColumns(), Math.min(config.maxColumns(), preferred.columns()));
-        int rowLimit = preferred == null ? maxRows : Math.max(minRows, Math.min(maxRows, preferred.rows()));
+        int rowLimit = preferred == null ? config.maxRows()
+                : Math.max(config.minRows(), Math.min(config.maxRows(), preferred.rows()));
         return PanelPlacement.greedy(4, 5, 2, space -> {
             int columns = Math.min(columnLimit, (space.width() - RESERVED_WIDTH) / CELL);
             int rows = Math.min(rowLimit, (space.height() - CHROME) / CELL);
-            if (columns < config.minColumns() || rows < minRows) return Optional.empty();
+            if (columns < config.minColumns() || rows < config.minRows()) return Optional.empty();
             int height = CHROME + rows * CELL;
-            // In the three-row style the fourth button can be taller than the grid.
+            // With a three-row limit the fourth button can be taller than the grid.
             // Reserve the whole bar if possible, otherwise let the bar scroll.
-            if (maxRows == RTPanelConfig.MIN_ROWS && space.height() >= TOOLBAR_HEIGHT) {
+            if (config.maxRows() == RTPanelConfig.MIN_ROWS && space.height() >= TOOLBAR_HEIGHT) {
                 height = Math.max(height, TOOLBAR_HEIGHT);
             }
             return Optional.of(new PanelPlacement.Fit(RESERVED_WIDTH + columns * CELL, height, (long) columns * rows));
         });
     }
 
-    // Keep the full toolbar in AE2 Small. A vertically resizable grid always moves in 18px steps.
-    static PanelRect anchored(PanelPlacement.Context context, PanelRect origin, int columns, int rows, int maxRows) {
+    // Only pad a fixed three-row grid. A vertically resizable grid always moves in 18px steps.
+    static PanelRect anchored(PanelPlacement.Context context, PanelRect origin, int columns, int rows, RTPanelConfig config) {
         int width = RESERVED_WIDTH + columns * CELL;
         int height = CHROME + rows * CELL;
-        if (maxRows == RTPanelConfig.MIN_ROWS && height < TOOLBAR_HEIGHT) {
+        if (config.maxRows() == RTPanelConfig.MIN_ROWS && height < TOOLBAR_HEIGHT) {
             var padded = new PanelRect(origin.x(), origin.y(), width, TOOLBAR_HEIGHT);
             if (context.fits(padded)) return padded;
         }

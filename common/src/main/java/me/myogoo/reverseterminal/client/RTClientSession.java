@@ -11,7 +11,6 @@ import appeng.menu.me.common.GridInventoryEntry;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import me.myogoo.reverseterminal.RTAction;
 import me.myogoo.reverseterminal.RTEntry;
-import me.myogoo.reverseterminal.RTPlayerSlots;
 import me.myogoo.reverseterminal.RTStatus;
 import me.myogoo.reverseterminal.network.RTRequest;
 import me.myogoo.reverseterminal.network.RTUpdate;
@@ -96,8 +95,19 @@ final class RTClientSession {
         messageUntil = System.nanoTime() + 4_000_000_000L;
     }
 
+    void setPaused(boolean paused) {
+        if (repo.isPaused() == paused) return;
+        repo.setPaused(paused);
+        if (!paused) {
+            // AE2 rebuilt the sorted view on release. Cached indices no longer identify the same keys.
+            previews.clear();
+            revision++;
+        }
+    }
+
     void refreshView() {
-        repo.updateView();
+        if (repo.isPaused()) repo.setPaused(false);
+        else repo.updateView();
         previews.clear();
         revision++;
     }
@@ -115,9 +125,9 @@ final class RTClientSession {
         if (menu != null) RTSortSource.send(new RTRequest(menu.containerId, token, action, entryId));
     }
 
-    boolean depositPlayerSlot(Slot slot) {
+    boolean depositPlayerSlot(Slot slot, int version) {
         if (!playerSlotDeposit) return false;
-        int selection = RTRequest.playerSlotSelection(slot.index, RTPlayerSlots.stackSignature(slot.getItem()));
+        int selection = RTRequest.playerSlotSelection(slot.index, version);
         if (selection < 0) return false;
         send(RTAction.PUT_PLAYER_SLOT, selection);
         return true;
@@ -126,8 +136,7 @@ final class RTClientSession {
     int filter(String search) {
         if (!search.equals(repo.getSearchString())) {
             repo.setSearchString(search);
-            repo.updateView();
-            previews.clear();
+            refreshView();
         }
         // Ignore synthetic pins for items from other networks.
         return repo.size() - repo.getPinnedEntries().size();
@@ -139,7 +148,7 @@ final class RTClientSession {
         if (index < 0 || index >= repo.size()) return null;
         return previews.computeIfAbsent(index, position -> {
             var entry = repo.get(position);
-            if (entry == null || entry.getSerial() <= 0 || entry.getWhat() == null) return null;
+            if (entry == null || entry.getSerial() <= 0 || entry.getWhat() == null || !entry.isMeaningful()) return null;
             return new RTEntry(Math.toIntExact(entry.getSerial()), entry.getWhat(), entry.getStoredAmount(),
                     entry.isCraftable());
         });

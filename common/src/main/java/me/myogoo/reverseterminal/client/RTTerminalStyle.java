@@ -84,12 +84,4 @@ final class RTTerminalStyle {
         graphics.blit(processing.src(7, 78, 9, 1).dest(x, track.y() + 1, 9, track.height() - 2));
         graphics.blit(processing.src(7, 130, 9, 1).dest(x, track.bottom() - 1));
     }
-
-    void centered(RTOverlayGraphics graphics, Component label, PanelRect area, int rgb) {
-        int width = Minecraft.getInstance().font.width(label);
-        int left = area.x() + Math.max(0, (area.width() - width) / 2);
-        int top = area.y() + (area.height() - 8) / 2;
-        graphics.clipText(label, left + 1, top + 1, area.width(), 0xff39384b);
-        graphics.clipText(label, left, top, area.width(), 0xff000000 | rgb);
-    }
 }

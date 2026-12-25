@@ -132,10 +132,8 @@ final class RTSession {
                 message(RTStatus.CONTAINER);
                 menu.broadcastChanges(); // a borrowed bucket could not be returned
                 return;
-            } else if (quick && player.addItem(menu.getCarried())) {
-                // AE2 shift-clicks a borrowed, filled bucket into the inventory. When
-                // the inventory is full, it stays on the cursor instead of being dropped.
-                menu.setCarried(ItemStack.EMPTY);
+            } else if (quick) {
+                storeFilledContainer();
             }
         } else if (action == RTAction.PUT_PLAYER_SLOT) {
             if (!depositPlayerSlot(request)) return;
@@ -173,7 +171,7 @@ final class RTSession {
         var slot = RTPlayerSlots.depositSource(menu, player, request.playerSlot());
         if (slot == null) return false;
         var stack = slot.getItem().copy();
-        if (!request.matchesPlayerSlot(RTPlayerSlots.stackSignature(stack))) return false;
+        if (!host.playerSlots.matches(request, slot.getContainerSlot(), stack)) return false;
         var key = AEItemKey.of(stack);
         if (key == null) return false;
         var energy = grid.getEnergyService();
@@ -183,7 +181,7 @@ final class RTSession {
         long inserted = RTTransfer.move(stack.getCount(), (amount, simulate) -> {
             if (simulate) return amount;
             if (RTPlayerSlots.depositSource(menu, player, request.playerSlot()) != slot
-                    || !key.equals(AEItemKey.of(slot.getItem()))) return 0;
+                    || !ItemStack.matches(stack, slot.getItem())) return 0;
             var taken = slot.safeTake((int) amount, (int) amount, player);
             if (taken.isEmpty()) return 0;
             if (key.equals(AEItemKey.of(taken))) return taken.getCount();
@@ -210,6 +208,23 @@ final class RTSession {
         if (count <= 0) return 0;
         return (int) StorageHelper.poweredExtraction(grid.getEnergyService(), grid.getStorageService().getInventory(),
                 key, count, source);
+    }
+
+    private void storeFilledContainer() {
+        // Inventory.add may report success while discarding the stack in creative.
+        // Keep the cursor intact until the entire filled container has a real slot.
+        var result = menu.getCarried();
+        if (result.isEmpty()) return;
+        var inv = player.getInventory();
+        int slot = inv.getSlotWithRemainingSpace(result);
+        if (slot < 0) slot = inv.getFreeSlot();
+        if (slot < 0) return;
+        var existing = inv.getItem(slot);
+        int count = existing.getCount() + result.getCount();
+        if (count > Math.min(inv.getMaxStackSize(), result.getMaxStackSize())) return;
+        inv.setItem(slot, result.copyWithCount(count));
+        inv.setChanged();
+        menu.setCarried(ItemStack.EMPTY);
     }
 
     private boolean quickTake(AEItemKey key) {
@@ -257,6 +272,10 @@ final class RTSession {
 
     private void message(RTStatus status) {
         send(RTUpdate.Kind.MESSAGE, status, EMPTY);
+    }
+
+    void syncPlayerSlots(byte[] data) {
+        send(RTUpdate.Kind.PLAYER_SLOTS, RTStatus.NONE, data);
     }
 
     private void send(RTUpdate.Kind kind, RTStatus status, byte[] data) {
