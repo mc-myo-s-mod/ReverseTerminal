@@ -119,10 +119,11 @@ public abstract class RTOverlay extends FloatingPanel {
             if (session.primary && viewer != null && view.linked()) sync.publish(viewer, view.search());
             if (view.linked() == (viewer != null)) restoredScroll = view.scroll();
         } else {
+            tabs.minimize(session.minimized);
             if (viewer == null && config.isRememberLastSearch()) search.setValue(session.preferences.lastSearch);
             if (session.primary && external && config.isClearExternalSearchOnOpen()) sync.publish(viewer, "");
         }
-        initialFocus = session.primary && config.isAutoFocusSearch() && !external;
+        initialFocus = session.primary && !tabs.minimized() && config.isAutoFocusSearch() && !external;
         sync.pull(viewer, search::setValue);
         search.setResponder(value -> {
             session.preferences.lastSearch = value;
@@ -510,7 +511,10 @@ public abstract class RTOverlay extends FloatingPanel {
     }
 
     private void minimize() {
-        tabs.minimize(true);
+        if (!tabs.minimized()) {
+            tabs.minimize(true);
+            session.setMinimized(true);
+        }
         unfocus();
         requestLayout();
     }
@@ -521,7 +525,10 @@ public abstract class RTOverlay extends FloatingPanel {
             var peer = find(screen, panel -> panel != this && panel.isVisible() && panel.placement != null);
             if (peer != null) peer.minimize();
         }
-        tabs.minimize(false);
+        if (tabs.minimized()) {
+            tabs.minimize(false);
+            session.setMinimized(false);
+        }
         requestLayout();
     }
 

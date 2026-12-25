@@ -1,6 +1,7 @@
 package me.myogoo.reverseterminal.part;
 
 import appeng.api.parts.IPartItem;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -26,6 +27,18 @@ public final class ReverseTerminalPart extends ReverseTerminalPartBase {
     @Override
     public boolean onPartActivate(Player player, InteractionHand hand, Vec3 pos) {
         return openUpgrades(player);
+    }
+
+    @Override
+    public void readFromNBT(CompoundTag data) {
+        super.readFromNBT(data);
+        loadMinimized(data.getBoolean(MINIMIZED_TAG));
+    }
+
+    @Override
+    public void writeToNBT(CompoundTag data) {
+        super.writeToNBT(data);
+        if (minimized()) data.putBoolean(MINIMIZED_TAG, true);
     }
 
     @Override

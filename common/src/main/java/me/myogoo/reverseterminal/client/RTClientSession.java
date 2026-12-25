@@ -34,6 +34,7 @@ final class RTClientSession {
     final Preferences preferences;
     RTOverlay.View view;
     int cableColor;
+    boolean minimized;
 
     private final boolean playerSlotDeposit;
     private final Repo repo;
@@ -51,6 +52,7 @@ final class RTClientSession {
         primary = opening.primary();
         panelId = "reverseterminal:network/" + side;
         cableColor = opening.cableColor();
+        minimized = opening.minimized();
         playerSlotDeposit = opening.supportsPlayerSlotDeposit();
         this.preferences = preferences;
         this.view = view;
@@ -123,6 +125,11 @@ final class RTClientSession {
     void send(RTAction action, int entryId) {
         var menu = RTClientState.ownerOf(this);
         if (menu != null) RTSortSource.send(new RTRequest(menu.containerId, token, action, entryId));
+    }
+
+    void setMinimized(boolean value) {
+        minimized = value;
+        send(RTAction.SET_MINIMIZED, value ? 1 : 0);
     }
 
     boolean depositPlayerSlot(Slot slot, int version) {

@@ -42,7 +42,9 @@ final class RTModelTest {
                     var box = e.getAsJsonObject();
                     assertTrue(box.getAsJsonArray("to").get(2).getAsFloat() <= 5.05f);
                     if (box.getAsJsonArray("from").get(2).getAsFloat() != 0) continue;
-                    var face = box.getAsJsonObject("faces").getAsJsonObject("north");
+                    var faces = box.getAsJsonObject("faces");
+                    if (!faces.has("north")) continue;
+                    var face = faces.getAsJsonObject("north");
                     var key = face.get("texture").getAsString().substring(1);
                     var path = model.getAsJsonObject("textures").get(key).getAsString().replace(":", "/textures/");
                     tints.add(face.has("tintindex") ? face.get("tintindex").getAsInt() : -1);
@@ -136,9 +138,11 @@ final class RTModelTest {
 
         var active = loadModel("/assets/reverseterminal/models/part/reverse_terminal_active.json");
         int emissiveFaces = 0;
+        var activeFrontTints = new HashSet<Integer>();
         for (var e : active.getAsJsonArray("elements")) {
             var box = e.getAsJsonObject();
             assertFalse(box.get("shade").getAsBoolean(), "active glowing element must disable directional shade");
+            boolean front = box.getAsJsonArray("from").get(2).getAsFloat() == 0;
             for (var entry : box.getAsJsonObject("faces").entrySet()) {
                 var face = entry.getValue().getAsJsonObject();
                 assertTrue(face.has(expectedKey), "missing " + expectedKey + " on " + entry.getKey());
@@ -146,10 +150,14 @@ final class RTModelTest {
                 var data = face.getAsJsonObject(expectedKey);
                 assertEquals(15, data.get("block_light").getAsInt());
                 assertEquals(15, data.get("sky_light").getAsInt());
+                if (front && "north".equals(entry.getKey())) {
+                    activeFrontTints.add(face.has("tintindex") ? face.get("tintindex").getAsInt() : -1);
+                }
                 emissiveFaces++;
             }
         }
-        assertTrue(emissiveFaces >= 16);
+        assertEquals(Set.of(-1, 1, 2, 3), activeFrontTints, "all four front layers must glow when active");
+        assertTrue(emissiveFaces >= 17);
 
         var powered = loadModel("/assets/reverseterminal/models/part/reverse_terminal_powered.json");
         for (var e : powered.getAsJsonArray("elements")) {

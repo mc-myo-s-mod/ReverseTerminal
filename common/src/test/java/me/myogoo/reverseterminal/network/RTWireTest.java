@@ -128,8 +128,8 @@ final class RTWireTest {
     }
     @Test
     void terminalAnnouncementsCarryIndependentSidesAndCraftingContinuations() {
-        var first = RTUpdate.opening(7, 152, Direction.EAST, 0x31a465, true, 0);
-        var second = RTUpdate.opening(7, 153, Direction.WEST, 0x3356ba, false, -226);
+        var first = RTUpdate.opening(7, 152, Direction.EAST, 0x31a465, true, false, 0);
+        var second = RTUpdate.opening(7, 153, Direction.WEST, 0x3356ba, false, true, -226);
 
         var buffer = new FriendlyByteBuf(Unpooled.buffer());
         try {
@@ -150,6 +150,8 @@ final class RTWireTest {
             assertEquals(0x3356ba, resumed.cableColor());
             assertTrue(opened.primary());
             assertFalse(resumed.primary());
+            assertFalse(opened.minimized());
+            assertTrue(resumed.minimized());
             assertEquals(0L, opened.previousSession());
             assertEquals(-226L, resumed.previousSession());
             assertTrue(opened.supportsPlayerSlotDeposit());
@@ -167,13 +169,15 @@ final class RTWireTest {
         assertEquals(0x1234ff, repaint.cableColor());
         assertEquals(-1, repaint.side());
         assertFalse(repaint.primary());
+        assertFalse(repaint.minimized());
 
-        var open = RTUpdate.opening(9, 820, Direction.NORTH, 0x1234ff, true, 0);
+        var open = RTUpdate.opening(9, 820, Direction.NORTH, 0x1234ff, true, true, 0);
         for (int size = 0; size < open.data().length; size++) {
             var truncated = new RTUpdate(open.menuId(), open.session(), open.kind(), open.status(),
                     Arrays.copyOf(open.data(), size));
             assertEquals(-1, truncated.side());
             assertFalse(truncated.primary());
+            assertFalse(truncated.minimized());
             assertEquals(0L, truncated.previousSession());
         }
 

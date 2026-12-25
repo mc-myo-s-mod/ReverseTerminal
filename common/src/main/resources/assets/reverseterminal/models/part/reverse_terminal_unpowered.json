@@ -2,6 +2,7 @@
   "textures": {
     "particle": "#indicator",
     "indicator": "reverseterminal:part/reverse_terminal_status_unpowered",
+    "frame": "reverseterminal:part/reverse_terminal_frame",
     "dark": "reverseterminal:part/reverse_terminal_dark",
     "medium": "reverseterminal:part/reverse_terminal_medium",
     "bright": "reverseterminal:part/reverse_terminal_bright",
@@ -9,6 +10,13 @@
     "accent": "reverseterminal:part/reverse_terminal_accent_off"
   },
   "elements": [
+    {
+      "from": [3, 3, 0],
+      "to": [13, 13, 1],
+      "faces": {
+        "north": { "uv": [3, 3, 13, 13], "texture": "#frame" }
+      }
+    },
     {
       "from": [3, 3, 0],
       "to": [13, 13, 1],

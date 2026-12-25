@@ -2,6 +2,8 @@ package me.myogoo.reverseterminal.part;
 
 import appeng.api.parts.IPartItem;
 import appeng.api.storage.ILinkStatus;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import appeng.api.parts.IPartModel;
@@ -31,6 +33,18 @@ public final class ReverseTerminalPart extends ReverseTerminalPartBase {
     @Override
     public boolean onUseWithoutItem(Player player, Vec3 pos) {
         return openUpgrades(player);
+    }
+
+    @Override
+    public void readFromNBT(CompoundTag data, HolderLookup.Provider registries) {
+        super.readFromNBT(data, registries);
+        loadMinimized(data.getBoolean(MINIMIZED_TAG));
+    }
+
+    @Override
+    public void writeToNBT(CompoundTag data, HolderLookup.Provider registries) {
+        super.writeToNBT(data, registries);
+        if (minimized()) data.putBoolean(MINIMIZED_TAG, true);
     }
 
     @Override

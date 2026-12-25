@@ -11,15 +11,17 @@ public record RTUpdate(int menuId, long session, Kind kind, RTStatus status, byt
     public static final int MAX_BYTES = 512 * 1024;
     public static final byte FEATURE_PUT_PLAYER_SLOT = 1;
     private static final byte PRIMARY = 2;
+    private static final byte MINIMIZED = 4;
     private static final int COLOR_BYTES = 3;
     private static final int OPEN_BYTES = 2 + COLOR_BYTES;
     private static final int RESUME_BYTES = OPEN_BYTES + Long.BYTES;
 
     public enum Kind { OPEN, RESUME, DELTA, CLOSE, MESSAGE, CRAFTING_STATUS, COLOR, PLAYER_SLOTS }
 
-    public static RTUpdate opening(int menuId, long token, Direction side, int color, boolean primary, long previous) {
+    public static RTUpdate opening(int menuId, long token, Direction side, int color, boolean primary,
+            boolean minimized, long previous) {
         var info = ByteBuffer.allocate(previous == 0 ? OPEN_BYTES : RESUME_BYTES);
-        info.put((byte) (FEATURE_PUT_PLAYER_SLOT | (primary ? PRIMARY : 0)));
+        info.put((byte) (FEATURE_PUT_PLAYER_SLOT | (primary ? PRIMARY : 0) | (minimized ? MINIMIZED : 0)));
         info.put((byte) side.ordinal());
         info.put(colorData(color));
         if (previous != 0) info.putLong(previous);
@@ -51,6 +53,10 @@ public record RTUpdate(int menuId, long session, Kind kind, RTStatus status, byt
 
     public boolean primary() {
         return validOpening() && (data[0] & PRIMARY) != 0;
+    }
+
+    public boolean minimized() {
+        return validOpening() && (data[0] & MINIMIZED) != 0;
     }
 
     public long previousSession() {

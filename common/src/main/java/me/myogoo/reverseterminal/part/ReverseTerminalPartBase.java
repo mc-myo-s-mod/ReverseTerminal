@@ -22,7 +22,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 abstract class ReverseTerminalPartBase extends UpgradeablePart implements IGridTickable, ITerminalHost {
+    static final String MINIMIZED_TAG = "minimized";
     private final RTFluxExport export = new RTFluxExport(this);
+    private boolean minimized;
 
     ReverseTerminalPartBase(IPartItem<?> item) {
         super(item);
@@ -32,6 +34,21 @@ abstract class ReverseTerminalPartBase extends UpgradeablePart implements IGridT
 
     public final int cableColor() {
         return getColor().mediumVariant;
+    }
+
+    public final boolean minimized() {
+        return minimized;
+    }
+
+    public final void setMinimized(boolean value) {
+        if (minimized == value) return;
+        minimized = value;
+        var host = getHost();
+        if (host != null) host.markForSave();
+    }
+
+    final void loadMinimized(boolean value) {
+        minimized = value;
     }
 
     @Override

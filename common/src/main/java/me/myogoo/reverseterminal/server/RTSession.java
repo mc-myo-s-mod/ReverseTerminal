@@ -72,7 +72,8 @@ final class RTSession {
             } while (token == 0);
             inventory = RTSessions.subscribe(online);
             color = cableColor;
-            RTNetwork.send(player, RTUpdate.opening(menu.containerId, token, target.side(), color, primary, previous));
+            RTNetwork.send(player, RTUpdate.opening(menu.containerId, token, target.side(), color, primary,
+                    target.part().minimized(), previous));
         } else if (color != cableColor) {
             color = cableColor;
             send(RTUpdate.Kind.COLOR, RTStatus.NONE, RTUpdate.colorData(color));
@@ -98,8 +99,12 @@ final class RTSession {
     }
 
     void act(RTRequest request) {
-        var carried = menu.getCarried();
         var action = request.action();
+        if (action == RTAction.SET_MINIMIZED) {
+            target.part().setMinimized(request.entryId() != 0);
+            return;
+        }
+        var carried = menu.getCarried();
         if (action == RTAction.OPEN_CRAFTING_STATUS || action == RTAction.OPEN_CRAFT_AMOUNT) {
             // A menu switch must never implicitly drop or place a stack from the machine cursor.
             if (!carried.isEmpty()) return;

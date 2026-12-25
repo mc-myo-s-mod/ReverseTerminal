@@ -12,7 +12,6 @@
       "from": [3, 3, 0],
       "to": [13, 13, 1],
       "faces": {
-        "north": { "uv": [3, 3, 13, 13], "texture": "#frame" },
         "east": { "uv": [15, 3, 16, 13], "texture": "#sides" },
         "west": { "uv": [0, 3, 1, 13], "texture": "#sides" },
         "up": { "uv": [3, 0, 13, 1], "texture": "#sides" },
