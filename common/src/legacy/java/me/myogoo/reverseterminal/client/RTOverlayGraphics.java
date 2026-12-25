@@ -23,6 +23,8 @@ import net.minecraft.world.item.ItemStack;
 
 final class RTOverlayGraphics extends RTPanelTooltip {
     static final boolean SHOW_MOVE_DOTS = false;
+    // Stay above GuiGraphics.renderItem (~150 ± 16) while staying inside Myotus's 200-unit panel layer stride.
+    private static final int ITEM_OVERLAY_Z = 185;
 
     private final GuiGraphics gui;
 
@@ -82,7 +84,7 @@ final class RTOverlayGraphics extends RTPanelTooltip {
     void craftable(int x, int y) {
         var pose = gui.pose();
         pose.pushPose();
-        pose.translate(0, 0, 220);
+        pose.translate(0, 0, ITEM_OVERLAY_Z);
         try {
             drawCraftableMark(x + 2, y + 2, 0xFF413F54);
             drawCraftableMark(x + 1, y + 1, 0xFFF2F2F2);
@@ -137,7 +139,7 @@ final class RTOverlayGraphics extends RTPanelTooltip {
         var font = Minecraft.getInstance().font;
         var pose = gui.pose();
         pose.pushPose();
-        pose.translate(right, y, 220);
+        pose.translate(right, y, ITEM_OVERLAY_Z);
         float scale = Math.min(0.65f, 16.0f / Math.max(1, font.width(text)));
         pose.scale(scale, scale, 1);
         gui.drawString(font, text, -font.width(text), 0, 0xFFFFFFFF, true);
