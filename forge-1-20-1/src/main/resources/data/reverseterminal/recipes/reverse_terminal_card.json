@@ -1,0 +1,29 @@
+{
+  "type": "forge:conditional",
+  "recipes": [
+    {
+      "conditions": [
+        {
+          "type": "forge:mod_loaded",
+          "modid": "ae2wtlib"
+        }
+      ],
+      "recipe": {
+        "type": "minecraft:crafting_shapeless",
+        "category": "misc",
+        "ingredients": [
+          {
+            "item": "reverseterminal:reverse_terminal"
+          },
+          {
+            "item": "ae2:advanced_card"
+          }
+        ],
+        "result": {
+          "item": "reverseterminal:reverse_terminal_card",
+          "count": 1
+        }
+      }
+    }
+  ]
+}

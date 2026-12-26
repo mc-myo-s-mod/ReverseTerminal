@@ -36,3 +36,10 @@ type="required"
 versionRange="[${myotus_version},)"
 ordering="AFTER"
 side="BOTH"
+
+[[dependencies.reverseterminal]]
+modId="ae2wtlib"
+type="optional"
+versionRange="[${ae2wtlib_version},27)"
+ordering="AFTER"
+side="BOTH"

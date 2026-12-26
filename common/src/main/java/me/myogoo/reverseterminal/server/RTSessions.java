@@ -13,7 +13,7 @@ import appeng.api.stacks.AEKey;
 import appeng.menu.AEBaseMenu;
 import appeng.menu.ISubMenu;
 import appeng.menu.MenuOpener;
-import appeng.menu.locator.MenuLocators;
+import appeng.menu.me.common.MEStorageMenu;
 import appeng.menu.me.crafting.CraftAmountMenu;
 import appeng.menu.me.crafting.CraftConfirmMenu;
 import appeng.menu.me.crafting.CraftingStatusMenu;
@@ -23,7 +23,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.phys.BlockHitResult;
 
@@ -35,17 +34,15 @@ public final class RTSessions {
     private static final Logger LOG = LogUtils.getLogger();
     private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
 
-    private record Click(BlockEntity block, InteractionHand hand, BlockHitResult hit) {}
-
-    private record CraftingVisit(RTTarget target, IGrid grid, RTHostSession.Resume resume) {
+    private record CraftingVisit(RTAccess target, IGrid grid, RTHostSession.Resume resume, Runnable reopen) {
         boolean owns(AbstractContainerMenu menu) {
             return (menu instanceof CraftAmountMenu || menu instanceof CraftConfirmMenu || menu instanceof CraftingStatusMenu)
-                    && menu instanceof ISubMenu subMenu && subMenu.getHost() == target.part();
+                    && menu instanceof ISubMenu subMenu && target.ownsCraftHost(subMenu.getHost());
         }
 
         boolean valid(ServerPlayer player) {
             try {
-                return target.valid(player) && target.onlineGrid() == grid;
+                return player.isAlive() && !player.isSpectator() && target.onlineGrid() == grid;
             } catch (RuntimeException e) {
                 LOG.warn("Lost access to the machine during AE2 crafting", e);
                 return false;
@@ -55,7 +52,7 @@ public final class RTSessions {
 
     private static final Map<ServerPlayer, CraftingVisit> CRAFTING = new IdentityHashMap<>();
     private static final Map<ServerPlayer, CraftingVisit> CRAFTING_RETURNS = new IdentityHashMap<>();
-    private static final Map<ServerPlayer, Click> CLICKS = new IdentityHashMap<>();
+    private static final Map<ServerPlayer, RTMachine> CLICKS = new IdentityHashMap<>();
     private static final Map<ServerPlayer, RTHostSession> ACTIVE = new IdentityHashMap<>();
     private static final Map<IGrid, RTInventory> INVENTORIES = new IdentityHashMap<>();
     private static long tick;
@@ -68,7 +65,7 @@ public final class RTSessions {
         var pos = hit.getBlockPos();
         if (player.isSpectator() || !player.level().hasChunkAt(pos)) return;
         var block = player.level().getBlockEntity(pos);
-        if (block != null && !block.isRemoved()) CLICKS.put(player, new Click(block, hand, hit));
+        if (block != null && !block.isRemoved()) CLICKS.put(player, new RTMachine(block, hand, hit));
     }
 
     public static void open(Player entity, AbstractContainerMenu menu) {
@@ -78,25 +75,65 @@ public final class RTSessions {
         end(player);
         var visit = CRAFTING.get(player);
         if (visit != null && !visit.owns(menu)) CRAFTING.remove(player);
-        if (click == null) return;
-        var block = click.block();
-        if (block.getLevel() != player.level() || block.isRemoved()
-                || menu instanceof RTUpgradeMenu || menu == player.inventoryMenu || menu != player.containerMenu) return;
-
-        var host = new RTHostSession(player, menu, block, click.hand(), click.hit());
-        if (host.discover() && inBlockUse() && host.current()) ACTIVE.put(player, host);
+        if (menu == player.inventoryMenu || menu != player.containerMenu || player.isSpectator()
+                || menu instanceof RTUpgradeMenu || menu instanceof CraftAmountMenu
+                || menu instanceof CraftConfirmMenu || menu instanceof CraftingStatusMenu) return;
+        // Only direct block use authorizes physical RT parts or a later block replay. A card
+        // independently authorizes a wireless session for other server-opened containers.
+        if (click != null && (click.block().getLevel() != player.level() || click.block().isRemoved()
+                || !inBlockUse())) click = null;
+        if (click != null || RTWireless.enabled()) attach(player, menu, click);
     }
 
-    static void openCrafting(RTHostSession host, RTTarget target, IGrid grid, AEKey key) {
+    private static void attach(ServerPlayer player, AbstractContainerMenu menu, RTMachine machine) {
+        var host = new RTHostSession(player, menu, machine);
+        if (host.discover() && host.current()) ACTIVE.put(player, host);
+    }
+
+    static RTWireless craftingWireless(ServerPlayer player, long id) {
+        var visit = CRAFTING.get(player);
+        return visit != null && visit.target() instanceof RTWireless wireless && wireless.locatorId == id
+                && visit.valid(player) ? wireless : null;
+    }
+
+    static void openCrafting(RTHostSession host, RTAccess target, IGrid grid, AEKey key) {
         var player = host.player;
-        var visit = new CraftingVisit(target, grid, host.resumeState());
-        var locator = MenuLocators.forPart(target.part());
-        if (key == null) {
-            MenuOpener.open(CraftingStatusMenu.TYPE, player, locator);
-        } else {
-            CraftAmountMenu.open(player, locator, key, key.getAmountPerUnit());
+        var visit = new CraftingVisit(target, grid, host.resumeState(), returnAction(host));
+        // The item locator is resolved synchronously while AE2 constructs the first submenu.
+        CRAFTING.put(player, visit);
+        try {
+            target.openCrafting(key);
+        } finally {
+            if (!visit.owns(player.containerMenu)) CRAFTING.remove(player, visit);
         }
-        if (visit.owns(player.containerMenu)) CRAFTING.put(player, visit);
+    }
+
+    private static Runnable returnAction(RTHostSession host) {
+        var player = host.player;
+        var machine = host.machine;
+        if (machine != null) {
+            return () -> {
+                if (!machine.validMachine(player)) return;
+                var previous = player.containerMenu;
+                boolean heldItem = !player.getItemInHand(machine.hand()).isEmpty();
+                machine.reopen(player);
+                // The open event ran while the hand was empty. Restore the held terminal before
+                // matching resume tokens, keeping this same validated machine for future returns.
+                var next = player.containerMenu;
+                if (heldItem && RTWireless.enabled() && next != previous && next != player.inventoryMenu
+                        && !(next instanceof RTUpgradeMenu) && !(next instanceof ISubMenu)) {
+                    var session = ACTIVE.get(player);
+                    if (session == null) attach(player, next, machine);
+                    else if (session.menu == next) session.discover();
+                }
+            };
+        }
+        if (host.menu instanceof MEStorageMenu storage && storage.getLocator() != null) {
+            var type = storage.getType();
+            var locator = storage.getLocator();
+            return () -> MenuOpener.open(type, player, locator, true);
+        }
+        return null; // Arbitrary item menus cannot be safely reconstructed from a packet.
     }
 
     public static void returnToMachine(ServerPlayer player, ISubMenu subMenu) {
@@ -110,9 +147,8 @@ public final class RTSessions {
         if (player.hasDisconnected() || player.containerMenu != menu) return;
         if (visit != null && menu.getCarried().isEmpty()) {
             try {
-                var target = visit.target();
-                if (target.validMachine(player) && player.containerMenu == menu && menu.getCarried().isEmpty()) {
-                    target.reopen(player);
+                if (visit.reopen() != null && player.isAlive() && !player.isSpectator()) {
+                    visit.reopen().run();
                     var session = ACTIVE.get(player);
                     if (session != null) session.resumedFrom(visit.resume());
                 }

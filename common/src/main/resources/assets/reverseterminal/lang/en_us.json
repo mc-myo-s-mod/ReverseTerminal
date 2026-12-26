@@ -1,5 +1,6 @@
 {
   "item.reverseterminal.reverse_terminal": "ME Reverse Terminal",
+  "item.reverseterminal.reverse_terminal_card": "Reverse Terminal Card",
   "gui.reverseterminal.search": "Search ME storage",
   "gui.reverseterminal.search_hint": "Search",
   "gui.reverseterminal.amount": "In storage: %s",

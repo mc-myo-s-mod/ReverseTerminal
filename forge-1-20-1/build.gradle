@@ -38,10 +38,20 @@ dependencies {
     compileOnly fg.deobf("me.shedaniel:RoughlyEnoughItems-forge:${rei_version}")
     compileOnly fg.deobf("dev.architectury:architectury-forge:${architectury_version}")
     compileOnly fg.deobf("me.shedaniel.cloth:cloth-config-forge:${cloth_version}")
+    def wirelessTerminals = "maven.modrinth:applied-energistics-2-wireless-terminals:${ae2wtlib_version}"
+    def curios = "top.theillusivec4.curios:curios-forge:${curios_version}"
+    compileOnly(fg.deobf(wirelessTerminals)) { transitive = false }
+    compileOnly(fg.deobf("${curios}:api")) { transitive = false }
+    if (wirelessDevelopment) {
+        runtimeOnly(fg.deobf(wirelessTerminals)) { transitive = false }
+        runtimeOnly(fg.deobf(curios)) { transitive = false }
+    }
     if (viewer == 'jei') runtimeOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}")
     if (viewer == 'emi') runtimeOnly fg.deobf("dev.emi:emi-forge:${emi_version}")
     if (viewer == 'rei') {
         runtimeOnly fg.deobf("me.shedaniel:RoughlyEnoughItems-forge:${rei_version}")
+    }
+    if (viewer == 'rei' || wirelessDevelopment) {
         runtimeOnly fg.deobf("dev.architectury:architectury-forge:${architectury_version}")
         runtimeOnly fg.deobf("me.shedaniel.cloth:cloth-config-forge:${cloth_version}")
     }

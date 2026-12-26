@@ -1,5 +1,6 @@
 {
   "item.reverseterminal.reverse_terminal": "ME 리버스 터미널",
+  "item.reverseterminal.reverse_terminal_card": "리버스 터미널 카드",
   "gui.reverseterminal.search": "ME 저장소 검색",
   "gui.reverseterminal.search_hint": "검색",
   "gui.reverseterminal.amount": "저장 수량: %s",

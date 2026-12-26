@@ -5,6 +5,7 @@ import java.util.function.Supplier;
 import appeng.api.networking.ticking.TickingRequest;
 import appeng.api.upgrades.Upgrades;
 import appeng.menu.implementations.MenuTypeBuilder;
+import me.myogoo.reverseterminal.server.RTWireless;
 import me.myogoo.reverseterminal.ReverseTerminal;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -48,6 +49,7 @@ public final class RTUpgrades {
 
     private static void setup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
+            if (ModList.get().isLoaded("ae2wtlib")) RTWireless.setup(RTParts.REVERSE_TERMINAL_CARD.get());
             var item = card();
             if (item != null) Upgrades.add(item, RTParts.REVERSE_TERMINAL.get(), 1);
         });

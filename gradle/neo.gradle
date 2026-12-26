@@ -42,6 +42,14 @@ dependencies {
     compileOnly emi
     compileOnly "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}"
     compileOnly "dev.architectury:architectury-neoforge:${architectury_version}"
+    compileOnly("de.mari_023:ae2wtlib_api:${ae2wtlib_version}") { transitive = false }
+    compileOnly("de.mari_023:ae2wtlib:${ae2wtlib_version}") { transitive = false }
+    if (wirelessDevelopment) {
+        modDevRuntimeDependencies("de.mari_023:ae2wtlib:${ae2wtlib_version}") { transitive = false }
+        modDevRuntimeDependencies("top.theillusivec4.curios:curios-neoforge:${curios_version}") {
+            transitive = false
+        }
+    }
     if (viewer == 'jei') modDevRuntimeDependencies "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
     if (viewer == 'emi') modDevRuntimeDependencies emi
     if (viewer == 'rei') {

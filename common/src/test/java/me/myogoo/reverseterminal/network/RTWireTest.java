@@ -19,6 +19,25 @@ import net.minecraft.network.FriendlyByteBuf;
 
 final class RTWireTest {
     @Test
+    void wirelessRoutesAreDistinctFromFacesAndRequireAnExplicitFlag() {
+        for (int route : new int[]{ RTUpdate.FIRST_WIRELESS, RTUpdate.FIRST_WIRELESS + 1, RTUpdate.MAX_ROUTE }) {
+            var update = RTUpdate.opening(42, 6, route, 0x905acf, false, true, 99L);
+            var buffer = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                update.encode(buffer);
+                var restored = RTUpdate.decode(buffer);
+                assertEquals(route, restored.side());
+                assertTrue(restored.minimized());
+                assertEquals(99, restored.previousSession());
+                restored.data()[1] = (byte) Direction.EAST.ordinal();
+                assertEquals(-1, restored.side());
+            } finally {
+                buffer.release();
+            }
+        }
+    }
+
+    @Test
     void largeDeltaKeepsItsOrderAndOneEndMarker() {
         var rows = new ArrayList<GridInventoryEntry>();
         for (int i = 1; i <= 60_000; i++) {

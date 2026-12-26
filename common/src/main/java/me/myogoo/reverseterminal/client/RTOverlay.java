@@ -30,6 +30,7 @@ import me.myogoo.myotus.api.client.PanelRect;
 import me.myogoo.reverseterminal.RTAction;
 import me.myogoo.reverseterminal.RTEntry;
 import me.myogoo.reverseterminal.client.RTPanelLayout.Placement;
+import me.myogoo.reverseterminal.network.RTUpdate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -82,6 +83,9 @@ public abstract class RTOverlay extends FloatingPanel {
         try {
             var type = BuiltInRegistries.MENU.getKey(screen.getMenu().getType());
             if (type == null) return null;
+            if (session.side >= RTUpdate.FIRST_WIRELESS) {
+                return type + "/wireless/" + (session.side - RTUpdate.FIRST_WIRELESS);
+            }
             return session.primary ? type.toString() : type + "/side/" + session.side;
         } catch (UnsupportedOperationException ignored) {
             return null; // Unregistered menus keep both size and position screen-local.

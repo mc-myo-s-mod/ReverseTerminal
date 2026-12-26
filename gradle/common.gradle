@@ -14,7 +14,7 @@ repositories {
     mavenCentral()
     maven {
         url = 'https://modmaven.dev'
-        content { includeGroup 'appeng'; includeGroup 'org.appliedenergistics' }
+        content { includeGroup 'appeng'; includeGroup 'org.appliedenergistics'; includeGroup 'de.mari_023' }
     }
     maven {
         url = 'https://maven.blamejared.com'
@@ -37,6 +37,10 @@ repositories {
         url = 'https://api.modrinth.com/maven'
         content { includeGroup 'maven.modrinth' }
     }
+    maven {
+        url = 'https://maven.theillusivec4.top'
+        content { includeGroup 'top.theillusivec4.curios' }
+    }
 }
 
 sourceSets.main {
@@ -55,13 +59,15 @@ dependencies {
 tasks.named('test') { useJUnitPlatform() }
 tasks.named('processResources', ProcessResources).configure {
     def metadata = mod + [minecraft_version: minecraft_version, loader_range: loader_range,
-                          platform_range: platform_range, ae2_range: ae2_range, myotus_version: myotus_version]
+                          platform_range: platform_range, ae2_range: ae2_range, myotus_version: myotus_version,
+                          ae2wtlib_version: ae2wtlib_version]
     inputs.properties metadata
     filesMatching(['META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) { expand metadata }
     exclude '.cache/**'
 }
 
 ext.viewer = findProperty('recipe_viewer') ?: 'none'
+ext.wirelessDevelopment = providers.gradleProperty('rtWireless').map { it == 'true' }.getOrElse(false)
 if (!(viewer in ['none', 'jei', 'emi', 'rei'])) {
     throw new GradleException('recipe_viewer must be none, jei, emi or rei')
 }

@@ -27,8 +27,8 @@ final class RTSession {
     private final RTHostSession host;
     private final ServerPlayer player;
     private final AbstractContainerMenu menu;
-    private final RTTarget target;
-    private final IActionSource source;
+    private final RTAccess target;
+    private final int route;
 
     private IGrid grid;
     private RTInventory inventory;
@@ -37,20 +37,20 @@ final class RTSession {
     private boolean failed;
     private RTCraftingStatus lastStatus;
 
-    RTSession(RTHostSession host, RTTarget target) {
+    RTSession(RTHostSession host, RTAccess target, int route) {
         this.host = host;
         player = host.player;
         menu = host.menu;
         this.target = target;
-        source = IActionSource.ofPlayer(player, target.part());
+        this.route = route;
     }
 
-    RTTarget target() { return target; }
+    RTAccess target() { return target; }
     IGrid grid() { return grid; }
     long token() { return token; }
 
     IGrid candidateGrid() {
-        return !failed && target.valid(player) ? target.onlineGrid() : null;
+        return failed ? null : target.onlineGrid();
     }
 
     boolean matches(long requested) {
@@ -58,11 +58,11 @@ final class RTSession {
     }
 
     void sync(IGrid online, long tick, boolean primary, long previous) {
-        if (online != candidateGrid() || !host.current()) {
+        if (!host.current()) {
             close();
             return;
         }
-        int cableColor = target.part().cableColor();
+        int cableColor = target.color();
         boolean opening = grid == null;
         if (opening) {
             grid = online;
@@ -71,8 +71,8 @@ final class RTSession {
             } while (token == 0);
             inventory = RTSessions.subscribe(online);
             color = cableColor;
-            RTNetwork.send(player, RTUpdate.opening(menu.containerId, token, target.side(), color, primary,
-                    target.part().minimized(), previous));
+            RTNetwork.send(player, RTUpdate.opening(menu.containerId, token, route, color, primary,
+                    target.minimized(), previous));
         } else if (color != cableColor) {
             color = cableColor;
             send(RTUpdate.Kind.COLOR, RTUpdate.colorData(color));
@@ -99,10 +99,11 @@ final class RTSession {
     void act(RTRequest request) {
         var action = request.action();
         if (action == RTAction.SET_MINIMIZED) {
-            target.part().setMinimized(request.entryId() != 0);
+            target.setMinimized(request.entryId() != 0);
             return;
         }
         var carried = menu.getCarried();
+        if (host.isTerminal(carried)) return;
         if (action == RTAction.OPEN_CRAFTING_STATUS || action == RTAction.OPEN_CRAFT_AMOUNT) {
             // A menu switch must never implicitly drop or place a stack from the machine cursor.
             if (!carried.isEmpty()) return;
@@ -115,28 +116,29 @@ final class RTSession {
             }
             return; // Opening an AE2 menu synchronously closes this session.
         }
+        var source = IActionSource.ofPlayer(player, target.actionHost());
         if (action == RTAction.DRAIN) {
-            if (!RTContainers.drain(player, menu, grid, source)) return;
+            if (!RTContainers.drain(player, menu, grid, target.energy(grid), source)) return;
         } else if (action == RTAction.FILL || action == RTAction.QUICK_TAKE) {
             var key = inventory.resolve(request.entryId());
             boolean quick = action == RTAction.QUICK_TAKE;
             if (quick && (!carried.isEmpty() || key == null)) return;
             if (quick && key instanceof AEItemKey item) {
-                if (!quickTake(item)) return;
+                if (!quickTake(item, source)) return;
             } else if (quick && !(key instanceof AEFluidKey)) {
                 return;
-            } else if (!RTContainers.fill(player, menu, grid, source, key)) {
+            } else if (!RTContainers.fill(player, menu, grid, target.energy(grid), source, key)) {
                 menu.broadcastChanges(); // a borrowed bucket could not be returned
                 return;
             } else if (quick) {
                 storeFilledContainer();
             }
         } else if (action == RTAction.PUT_PLAYER_SLOT) {
-            if (!depositPlayerSlot(request)) return;
+            if (!depositPlayerSlot(request, source)) return;
         } else if (action == RTAction.PUT_ALL || action == RTAction.PUT_ONE) {
             if (carried.isEmpty()) return;
             int count = action == RTAction.PUT_ONE ? 1 : carried.getCount();
-            var inserted = StorageHelper.poweredInsert(grid.getEnergyService(), grid.getStorageService().getInventory(),
+            var inserted = StorageHelper.poweredInsert(target.energy(grid), grid.getStorageService().getInventory(),
                     AEItemKey.of(carried), count, source);
             if (inserted == 0) return;
             var remainder = carried.copy();
@@ -152,7 +154,7 @@ final class RTSession {
                 var available = grid.getStorageService().getInventory().extract(key, count, Actionable.SIMULATE, source);
                 count = (int) ((available + 1) / 2);
             }
-            int extracted = extract(item, count);
+            int extracted = extract(item, count, source);
             if (extracted <= 0) return;
             menu.setCarried(item.toStack(extracted));
         }
@@ -160,14 +162,14 @@ final class RTSession {
         menu.broadcastChanges();
     }
 
-    private boolean depositPlayerSlot(RTRequest request) {
+    private boolean depositPlayerSlot(RTRequest request, IActionSource source) {
         var slot = RTPlayerSlots.depositSource(menu, player, request.playerSlot());
-        if (slot == null) return false;
+        if (slot == null || host.isTerminal(slot.getItem())) return false;
         var stack = slot.getItem().copy();
         if (!host.playerSlots.matches(request, slot.getContainerSlot(), stack)) return false;
         var key = AEItemKey.of(stack);
         if (key == null) return false;
-        var energy = grid.getEnergyService();
+        var energy = target.energy(grid);
         var storage = grid.getStorageService().getInventory();
         // Reserve the actual source stack before insertion since a storage provider may
         // itself update the player's inventory. Return any rejected items to the slot.
@@ -193,9 +195,9 @@ final class RTSession {
         if (!remaining.isEmpty()) player.getInventory().placeItemBackInInventory(remaining);
     }
 
-    private int extract(AEItemKey key, int count) {
+    private int extract(AEItemKey key, int count, IActionSource source) {
         if (count <= 0) return 0;
-        return (int) StorageHelper.poweredExtraction(grid.getEnergyService(), grid.getStorageService().getInventory(),
+        return (int) StorageHelper.poweredExtraction(target.energy(grid), grid.getStorageService().getInventory(),
                 key, count, source);
     }
 
@@ -216,7 +218,7 @@ final class RTSession {
         menu.setCarried(ItemStack.EMPTY);
     }
 
-    private boolean quickTake(AEItemKey key) {
+    private boolean quickTake(AEItemKey key, IActionSource source) {
         // Reserve actual room before extraction. Inventory.add can silently void excess in creative.
         var inv = player.getInventory();
         var stack = key.toStack();
@@ -226,7 +228,7 @@ final class RTSession {
         var existing = inv.getItem(slot);
         if (!existing.isEmpty() && !key.equals(AEItemKey.of(existing))) return false;
         int capacity = Math.min(stack.getMaxStackSize(), inv.getMaxStackSize()) - existing.getCount();
-        int taken = extract(key, capacity);
+        int taken = extract(key, capacity, source);
         if (taken > 0) {
             inv.setItem(slot, key.toStack(existing.getCount() + taken));
             inv.setChanged();

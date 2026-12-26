@@ -80,8 +80,9 @@ public final class RTClientState {
             for (var other : sessions.values()) {
                 if (other.side == update.side() || other.primary && update.primary()) return;
             }
-            // The first grid keeps the original single-terminal preferences, regardless of mounting face.
-            var settings = preferences.computeIfAbsent(update.primary() ? -1 : update.side(),
+            // Leave the original part's search and sort state alone when only a card is present.
+            boolean primaryPart = update.primary() && update.side() < RTUpdate.FIRST_WIRELESS;
+            var settings = preferences.computeIfAbsent(primaryPart ? -1 : update.side(),
                     ignored -> new RTClientSession.Preferences());
             var view = RTOverlay.resumeView(update.previousSession());
             var session = new RTClientSession(update, settings, view);

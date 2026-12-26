@@ -3,6 +3,7 @@ package me.myogoo.reverseterminal.server;
 import appeng.api.behaviors.ContainerItemStrategies;
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
+import appeng.api.networking.energy.IEnergySource;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
@@ -19,15 +20,16 @@ import java.util.function.BooleanSupplier;
 final class RTContainers {
     private RTContainers() {}
 
-    static boolean fill(ServerPlayer player, AbstractContainerMenu menu, IGrid grid, IActionSource source, AEKey key) {
+    static boolean fill(ServerPlayer player, AbstractContainerMenu menu, IGrid grid, IEnergySource energy,
+            IActionSource source, AEKey key) {
         if (key == null || key instanceof AEItemKey) return false;
-        return withSingleContainer(player, menu, () -> fillOne(player, menu, grid, source, key));
+        return withSingleContainer(player, menu, () -> fillOne(player, menu, grid, energy, source, key));
     }
 
-    private static boolean fillOne(ServerPlayer player, AbstractContainerMenu menu, IGrid grid, IActionSource source,
+    private static boolean fillOne(ServerPlayer player, AbstractContainerMenu menu, IGrid grid, IEnergySource energy,
+            IActionSource source,
             AEKey key) {
         var storage = grid.getStorageService().getInventory();
-        var energy = grid.getEnergyService();
         boolean borrowed = menu.getCarried().isEmpty();
         if (borrowed) {
             if (!(key instanceof AEFluidKey fluid) || fluid.getFluid().getBucket() == Items.AIR
@@ -54,9 +56,10 @@ final class RTContainers {
         }
     }
 
-    static boolean drain(ServerPlayer player, AbstractContainerMenu menu, IGrid grid, IActionSource source) {
+    static boolean drain(ServerPlayer player, AbstractContainerMenu menu, IGrid grid, IEnergySource energy,
+            IActionSource source) {
         return !menu.getCarried().isEmpty()
-                && withSingleContainer(player, menu, () -> drainOne(player, menu, grid, source));
+                && withSingleContainer(player, menu, () -> drainOne(player, menu, grid, energy, source));
     }
 
     private static boolean withSingleContainer(ServerPlayer player, AbstractContainerMenu menu,
@@ -78,14 +81,14 @@ final class RTContainers {
         }
     }
 
-    private static boolean drainOne(ServerPlayer player, AbstractContainerMenu menu, IGrid grid, IActionSource source) {
+    private static boolean drainOne(ServerPlayer player, AbstractContainerMenu menu, IGrid grid, IEnergySource energy,
+            IActionSource source) {
         var ctx = ContainerItemStrategies.findCarriedContext(null, player, menu);
         if (ctx == null) return false;
         var content = ctx.getExtractableContent();
         if (content == null || content.amount() <= 0) return false;
         var key = content.what();
         var storage = grid.getStorageService().getInventory();
-        var energy = grid.getEnergyService();
         long moved = RTTransfer.move(Math.min(content.amount(), key.getAmountPerUnit()),
                 (n, sim) -> ctx.extract(key, n, mode(sim)),
                 (n, sim) -> StorageHelper.poweredInsert(energy, storage, key, n, source, mode(sim)),

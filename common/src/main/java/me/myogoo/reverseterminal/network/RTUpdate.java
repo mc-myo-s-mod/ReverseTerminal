@@ -11,6 +11,9 @@ public record RTUpdate(int menuId, long session, Kind kind, byte[] data) {
     public static final byte FEATURE_PUT_PLAYER_SLOT = 1;
     private static final byte PRIMARY = 2;
     private static final byte MINIMIZED = 4;
+    private static final byte WIRELESS = 8;
+    public static final int FIRST_WIRELESS = 6;
+    public static final int MAX_ROUTE = Byte.MAX_VALUE;
     private static final int COLOR_BYTES = 3;
     private static final int OPEN_BYTES = 2 + COLOR_BYTES;
     private static final int RESUME_BYTES = OPEN_BYTES + Long.BYTES;
@@ -19,9 +22,16 @@ public record RTUpdate(int menuId, long session, Kind kind, byte[] data) {
 
     public static RTUpdate opening(int menuId, long token, Direction side, int color, boolean primary,
             boolean minimized, long previous) {
+        return opening(menuId, token, side.ordinal(), color, primary, minimized, previous);
+    }
+
+    public static RTUpdate opening(int menuId, long token, int route, int color, boolean primary,
+            boolean minimized, long previous) {
+        if (route < 0 || route > MAX_ROUTE) throw new IllegalArgumentException("Invalid terminal route");
         var info = ByteBuffer.allocate(previous == 0 ? OPEN_BYTES : RESUME_BYTES);
-        info.put((byte) (FEATURE_PUT_PLAYER_SLOT | (primary ? PRIMARY : 0) | (minimized ? MINIMIZED : 0)));
-        info.put((byte) side.ordinal());
+        info.put((byte) (FEATURE_PUT_PLAYER_SLOT | (primary ? PRIMARY : 0) | (minimized ? MINIMIZED : 0)
+                | (route >= FIRST_WIRELESS ? WIRELESS : 0)));
+        info.put((byte) route);
         info.put(colorData(color));
         if (previous != 0) info.putLong(previous);
         return new RTUpdate(menuId, token, previous == 0 ? Kind.OPEN : Kind.RESUME, info.array());
@@ -37,7 +47,9 @@ public record RTUpdate(int menuId, long session, Kind kind, byte[] data) {
     }
 
     public int side() {
-        return validOpening() && data[1] >= 0 && data[1] < 6 ? data[1] : -1;
+        if (!validOpening() || data[1] < 0) return -1;
+        boolean wireless = (data[0] & WIRELESS) != 0;
+        return wireless == (data[1] >= FIRST_WIRELESS) ? data[1] : -1;
     }
 
     public int cableColor() {
