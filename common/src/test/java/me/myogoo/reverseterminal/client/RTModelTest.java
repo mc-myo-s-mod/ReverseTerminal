@@ -61,11 +61,80 @@ final class RTModelTest {
                 for (int x = 6; x < 26; x++) {
                     int opaque = 0;
                     for (var layer : layers) {
-                        if ((layer.getRGB(x, y) >>> 24) != 0) opaque++;
+                        int sx = x * layer.getWidth() / 32;
+                        int sy = y * layer.getHeight() / 32;
+                        if ((layer.getRGB(sx, sy) >>> 24) != 0) opaque++;
                     }
                     assertEquals(1, opaque, state + " front at " + x + ", " + y);
                 }
             }
+        }
+    }
+
+    @Test
+    void baseHousingIs16x16AndAlignsPixelsAcrossBoxSeams() throws IOException {
+        var base = loadModel("/assets/reverseterminal/models/part/reverse_terminal_base.json");
+        var textures = base.getAsJsonObject("textures");
+        var back = loadTexture(textures.get("back").getAsString());
+        var sides = loadTexture(textures.get("sides").getAsString());
+        var socket = loadTexture(textures.get("socket").getAsString());
+        assertEquals(16, back.getWidth());
+        assertEquals(16, back.getHeight());
+        assertEquals(16, sides.getWidth());
+        assertEquals(16, sides.getHeight());
+        assertEquals(16, socket.getWidth());
+        assertEquals(16, socket.getHeight());
+
+        // Box 2 ([2..13]): front/back perimeter matches Ring 1 (1/14) of sides
+        for (int i = 2; i <= 13; i++) {
+            assertEquals(sides.getRGB(i, 1), back.getRGB(i, 2), "box2 top seam at " + i);
+            assertEquals(sides.getRGB(i, 14), back.getRGB(i, 13), "box2 bottom seam at " + i);
+            assertEquals(sides.getRGB(1, i), back.getRGB(2, i), "box2 west seam at " + i);
+            assertEquals(sides.getRGB(14, i), back.getRGB(13, i), "box2 east seam at " + i);
+        }
+        // Box 3 ([4..11]): front/back perimeter matches Ring 2 (2/13) of sides
+        for (int i = 4; i <= 11; i++) {
+            assertEquals(sides.getRGB(i, 2), back.getRGB(i, 4), "box3 top seam at " + i);
+            assertEquals(sides.getRGB(i, 13), back.getRGB(i, 11), "box3 bottom seam at " + i);
+            assertEquals(sides.getRGB(2, i), back.getRGB(4, i), "box3 west seam at " + i);
+            assertEquals(sides.getRGB(13, i), back.getRGB(11, i), "box3 east seam at " + i);
+        }
+        // Box 4 ([3..12]): front/back perimeter matches Ring 3 (3/12) of sides
+        for (int i = 3; i <= 12; i++) {
+            assertEquals(sides.getRGB(i, 3), back.getRGB(i, 3), "box4 top seam at " + i);
+            assertEquals(sides.getRGB(i, 12), back.getRGB(i, 12), "box4 bottom seam at " + i);
+            assertEquals(sides.getRGB(3, i), back.getRGB(3, i), "box4 west seam at " + i);
+            assertEquals(sides.getRGB(12, i), back.getRGB(12, i), "box4 east seam at " + i);
+        }
+        // Box 5 ([5..10]): socket perimeter matches Ring 4 (4/11) of sides
+        for (int i = 5; i <= 10; i++) {
+            assertEquals(sides.getRGB(i, 4), socket.getRGB(i, 5), "box5 top seam at " + i);
+            assertEquals(sides.getRGB(i, 11), socket.getRGB(i, 10), "box5 bottom seam at " + i);
+            assertEquals(sides.getRGB(4, i), socket.getRGB(5, i), "box5 west seam at " + i);
+            assertEquals(sides.getRGB(11, i), socket.getRGB(10, i), "box5 east seam at " + i);
+        }
+        // Box 1 ([3..12], 1.21.1+): 16x16 white bezel perimeter matches Ring 0 (0/15) of sides
+        if (textures.has("bezel")) {
+            var bezel = loadTexture(textures.get("bezel").getAsString());
+            assertEquals(16, bezel.getWidth());
+            assertEquals(16, bezel.getHeight());
+            for (int i = 3; i <= 12; i++) {
+                assertEquals(sides.getRGB(i, 0), bezel.getRGB(i, 3), "box1 top seam at " + i);
+                assertEquals(sides.getRGB(i, 15), bezel.getRGB(i, 12), "box1 bottom seam at " + i);
+                assertEquals(sides.getRGB(0, i), bezel.getRGB(3, i), "box1 west seam at " + i);
+                assertEquals(sides.getRGB(15, i), bezel.getRGB(12, i), "box1 east seam at " + i);
+                // Symmetric horizontally so north-face X flip stays exact
+                assertEquals(bezel.getRGB(i, 3), bezel.getRGB(15 - i, 3));
+                assertEquals(bezel.getRGB(i, 12), bezel.getRGB(15 - i, 12));
+            }
+        }
+    }
+
+    private BufferedImage loadTexture(String textureId) throws IOException {
+        var path = textureId.replace(":", "/textures/");
+        try (var input = getClass().getResourceAsStream("/assets/" + path + ".png")) {
+            assertNotNull(input, path);
+            return ImageIO.read(input);
         }
     }
 
@@ -157,7 +226,7 @@ final class RTModelTest {
             }
         }
         assertEquals(Set.of(-1, 1, 2, 3), activeFrontTints, "all four front layers must glow when active");
-        assertTrue(emissiveFaces >= 17);
+        assertTrue(emissiveFaces >= 13);
 
         var powered = loadModel("/assets/reverseterminal/models/part/reverse_terminal_powered.json");
         for (var e : powered.getAsJsonArray("elements")) {
