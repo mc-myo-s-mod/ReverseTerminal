@@ -4,7 +4,7 @@ ME 케이블에 부착하는 AE2 파트입니다. 파트 앞에 있는 기계나
 
 ## 설치
 
-서버와 클라이언트 양쪽에 같은 Minecraft 버전용 RT, Applied Energistics 2, Myotus를 설치하세요. RT 0.6.0에서 통신 규격이 바뀌었으므로 양쪽의 RT를 함께 업데이트하세요. Myotus는 Floating GUI API가 포함된 빌드여야 합니다. AE2가 요구하는 GuideME 등은 해당 버전에 맞춰 함께 설치합니다. JEI, EMI, REI와 기계 모드는 선택 사항입니다.
+서버와 클라이언트 양쪽에 같은 Minecraft 버전용 RT, Applied Energistics 2, Myotus를 설치하세요. Myotus는 Floating GUI API가 포함된 빌드여야 합니다. AE2가 요구하는 GuideME 등은 해당 버전에 맞춰 함께 설치합니다. JEI, EMI, REI와 기계 모드는 선택 사항입니다.
 
 | Minecraft | 로더 | Java | AE2 의존성 범위 | Myotus 빌드 | Gradle 모듈 |
 |---|---|---|---|---|---|
@@ -20,6 +20,16 @@ ME 케이블에 부착하는 AE2 파트입니다. 파트 앞에 있는 기계나
 2. 기계와 맞닿을 ME 케이블 면에 ME 리버스 터미널(`reverseterminal:reverse_terminal`)을 부착합니다. 앞면의 화살표와 테두리는 케이블 색을 따릅니다. 파트가 향한 바로 옆 칸에 기계를 놓습니다.
 3. 전원과 사용 가능한 ME 채널 하나를 연결합니다. RT의 유휴 소비량은 0.5 AE/t입니다.
 4. 기계를 평소처럼 우클릭합니다. 패널은 기계 본체, 외부 슬롯, 탭, 레시피 뷰어가 알려주는 점유 영역을 피해 가장 많은 슬롯이 들어가는 위치를 찾습니다. 같은 조건이면 왼쪽, 오른쪽, 위쪽, 아래쪽 순으로 우선합니다.
+
+## 리버스 터미널 카드
+
+AE2WTLib을 설치하면 ME 리버스 터미널 파트와 AE2 고급 카드를 하나씩 조합해 **리버스 터미널 카드**를 만들 수 있습니다. ME망에 연결된 무선 터미널의 업그레이드 슬롯에 카드를 넣고, 터미널을 인벤토리에 두거나 호환되는 Curios 슬롯에 장착하세요. 상자나 기계를 열면 파트가 없는 곳에서도 ME 저장소가 표시됩니다. 무선 터미널의 통신 범위와 전력 제한이 적용됩니다.
+
+같은 ME망에 연결된 물리 RT가 있으면 그 파트의 패널만 표시됩니다. ME 저장소 화면에서 이미 보고 있는 망도 무선 패널에서 제외합니다. 다른 망의 패널은 그대로 쓸 수 있습니다. 단말기를 빼거나 연결이 끊어지면 해당 패널이 닫힙니다. 상자나 통에서는 AE2 제작 화면을 거쳐 돌아올 수 있습니다. 화면을 다시 여는 방법을 제공하지 않는 일부 아이템 메뉴에서는 복귀가 제한됩니다.
+
+물리 RT는 AE2WTLib 없이도 작동합니다. 카드를 사용하려면 1.20.1은 15.3.3-forge, 1.21.1은 19.6.1, 26.1.2는 26.1.4-beta 또는 이후 호환 버전을 사용하세요. 26.1.2에서 AE2WTLib 26.1.4-beta는 AE2 26.1.15-beta 이상이 필요합니다.
+
+Minecraft 26.1.2에서 Maven Central의 Myotus 26.1.0을 사용하면 AE2 26.1.15-beta와 조합하세요. AE2 26.1.16-beta에서는 Myotus가 참조하는 화면 메서드가 사라져 이 변경에 대응한 Myotus 빌드가 필요합니다.
 
 ## ME 네트워크를 여러 개 연결하기
 
@@ -147,7 +157,7 @@ RT에서 기계로 재료를 옮길 때는 ME에서 꺼낸 뒤 기계 슬롯에 
 
 ## 빌드
 
-루트에서 JDK 21로 Gradle을 실행합니다. Java 17, 21, 25 도구 체인을 사용할 수 있어야 합니다. Forge와 1.21.1은 루트 Gradle 8 래퍼를 사용하고 26.1.2는 별도의 Gradle 9 래퍼로 연결됩니다.
+개발 환경에서 AE2WTLib과 Curios를 함께 실행하려면 `-PrtWireless=true`를 추가하세요. 루트에서 JDK 21로 Gradle을 실행합니다. Java 17, 21, 25 도구 체인을 사용할 수 있어야 합니다. Forge와 1.21.1은 루트 Gradle 8 래퍼를 사용하고 26.1.2는 별도의 Gradle 9 래퍼로 연결됩니다.
 
 Myotus는 Maven Central에서 받을 수 있습니다. SophisticatedCore, CoFH Core, AppliedFlux는 컴파일 전용 의존성입니다. 기본 저장소는 Curse Maven이며, 같은 좌표로 준비한 로컬 저장소가 있으면 `-PrtMachineApiRepository=<경로>`로 지정할 수 있습니다.
 
@@ -164,7 +174,7 @@ gradlew.bat :neoforge-26-1-2:runServer --console=plain
 
 [Check](../.github/workflows/check.yml)는 브랜치 푸시, 풀 리퀘스트, 수동 실행 시 세 버전을 병렬로 빌드하고 테스트합니다. 버전별 JAR과 JUnit 결과는 7일간 보관합니다.
 
-[Publish GitHub Release](../.github/workflows/publish-release.yml)는 GitHub Release를 게시할 때 실행됩니다. 기본 브랜치에 포함된 커밋을 선택하고 Minecraft 버전마다 `v1.21.1-0.6.0`처럼 태그를 만드세요. 앞의 `v`는 생략할 수 있습니다. RT 버전은 [gradle/mod.properties](../gradle/mod.properties)의 값과 같아야 하며 뒤에 `-hotfix1`처럼 핫픽스 번호를 붙일 수 있습니다. 변경 내역은 릴리스 본문에 작성합니다. 본문이 비어 있으면 루트의 `CHANGELOG.md`를 사용합니다. 사전 릴리스는 외부 플랫폼에 베타로 게시됩니다.
+[Publish GitHub Release](../.github/workflows/publish-release.yml)는 GitHub Release를 게시할 때 실행됩니다. 기본 브랜치에 포함된 커밋을 선택하고 Minecraft 버전마다 `v1.21.1-0.7.0`처럼 태그를 만드세요. 앞의 `v`는 생략할 수 있습니다. RT 버전은 [gradle/mod.properties](../gradle/mod.properties)의 값과 같아야 하며 뒤에 `-hotfix1`처럼 핫픽스 번호를 붙일 수 있습니다. 변경 내역은 릴리스 본문에 작성합니다. 본문이 비어 있으면 루트의 `CHANGELOG.md`를 사용합니다. 사전 릴리스는 외부 플랫폼에 베타로 게시됩니다.
 
 워크플로는 해당 버전의 JAR을 GitHub Release에 첨부합니다. 같은 파일을 외부에도 게시하려면 **Settings → Secrets and variables → Actions**에서 RT 전용 프로젝트 ID와 토큰을 등록하세요. ID를 지정하지 않은 플랫폼은 건너뜁니다.
 

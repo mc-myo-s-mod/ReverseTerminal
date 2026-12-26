@@ -44,6 +44,8 @@ Reverse Terminal works with vanilla chests, barrels and hoppers. The table lists
 
 ## Optional integrations
 
+**AE2WTLib.** Combine an ME Reverse Terminal and an Advanced Card to make a **Reverse Terminal Card**. Install it in a linked wireless terminal and carry it in your inventory or a compatible Curios slot. The panel uses wireless range and power. A physical RT takes priority on the same network, and a network already open in an ME storage screen gets no duplicate wireless panel.
+
 Hover over an item or fluid and press **R** for recipes or **U** for uses. Two-way search works with JEI, EMI and REI on 1.20.1 and 1.21.1. On 26.1.2, JEI supports search sync. REI and PF-EMI support lookups with a separate search field.
 
 With [Applied Flux](https://modrinth.com/mod/appflux), right-click the **part** with an empty hand and insert an **Induction Card**. Set the side of the machine touching the part to accept power from the ME network.
