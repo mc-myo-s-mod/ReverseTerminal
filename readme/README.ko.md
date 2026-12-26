@@ -159,3 +159,16 @@ gradlew.bat :neoforge-26-1-2:runServer --console=plain
 ```
 
 `recipe_viewer`는 `none`(기본값), `jei`, `emi`, `rei` 중 하나입니다. 결과물은 각 모듈의 `build/libs/ReverseTerminal-<Minecraft 버전>-<모드 버전>.jar`에 생성됩니다. 공유 코드는 `common/src/main`, 1.20.1과 1.21.1의 공통 화면 어댑터는 `common/src/legacy`, NeoForge 공통 코드는 `common/src/neoforge`, 플랫폼별 진입점과 리소스는 각 모듈의 `src/main`에 있습니다.
+
+## GitHub Actions
+
+[Check](../.github/workflows/check.yml)는 브랜치 푸시, 풀 리퀘스트, 수동 실행 시 세 버전을 병렬로 빌드하고 테스트합니다. 버전별 JAR과 JUnit 결과는 7일간 보관합니다.
+
+[Publish GitHub Release](../.github/workflows/publish-release.yml)는 GitHub Release를 게시할 때 실행됩니다. 기본 브랜치에 포함된 커밋을 선택하고 Minecraft 버전마다 `v1.21.1-0.6.0`처럼 태그를 만드세요. 앞의 `v`는 생략할 수 있습니다. RT 버전은 [gradle/mod.properties](../gradle/mod.properties)의 값과 같아야 하며 뒤에 `-hotfix1`처럼 핫픽스 번호를 붙일 수 있습니다. 변경 내역은 릴리스 본문에 작성합니다. 본문이 비어 있으면 루트의 `CHANGELOG.md`를 사용합니다. 사전 릴리스는 외부 플랫폼에 베타로 게시됩니다.
+
+워크플로는 해당 버전의 JAR을 GitHub Release에 첨부합니다. 같은 파일을 외부에도 게시하려면 **Settings → Secrets and variables → Actions**에서 RT 전용 프로젝트 ID와 토큰을 등록하세요. ID를 지정하지 않은 플랫폼은 건너뜁니다.
+
+| 플랫폼 | 저장소 변수 | 시크릿 |
+|---|---|---|
+| Modrinth | `MODRINTH_PROJECT_ID` | `MODRINTH_TOKEN` |
+| CurseForge | `CURSEFORGE_PROJECT_ID` | `CURSEFORGE_TOKEN` |

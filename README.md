@@ -99,3 +99,16 @@ cmd.exe /c "gradlew.bat :neoforge-1-21-1:runClient -Precipe_viewer=jei -Pjei_ver
 ```
 
 For development runs, `-Precipe_viewer` accepts `none` (default), `jei`, `emi` or `rei`. Each module writes its JAR to `build/libs/`.
+
+## GitHub Actions
+
+[Check](.github/workflows/check.yml) builds and tests all three targets on branch pushes, pull requests and manual runs. The JARs and JUnit results are available for seven days.
+
+[Publish GitHub Release](.github/workflows/publish-release.yml) runs when you publish a GitHub Release. Select a commit on the default branch and use one tag per Minecraft version, such as `v1.21.1-0.6.0`. The leading `v` is optional. The RT version must match [gradle/mod.properties](gradle/mod.properties), with an optional suffix such as `-hotfix1`. Supply release notes in the release body or the root `CHANGELOG.md`. A pre-release publishes as a beta.
+
+The workflow attaches the selected JAR to GitHub. To publish that same file elsewhere, configure the corresponding RT project ID and token in **Settings → Secrets and variables → Actions**. Leave an ID unset to skip that platform.
+
+| Platform | Repository variable | Secret |
+|---|---|---|
+| Modrinth | `MODRINTH_PROJECT_ID` | `MODRINTH_TOKEN` |
+| CurseForge | `CURSEFORGE_PROJECT_ID` | `CURSEFORGE_TOKEN` |

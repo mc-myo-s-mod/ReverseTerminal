@@ -1,0 +1,94 @@
+name: Build Reverse Terminal
+description: Build and stage one RT module for a check or a GitHub Release.
+
+inputs:
+  module:
+    description: Gradle project for a CI build
+    required: false
+    default: ''
+  tag:
+    description: Release tag selecting a single Minecraft version
+    required: false
+    default: ''
+
+outputs:
+  jar:
+    description: Verified JAR filename
+    value: ${{ steps.target.outputs.jar }}
+  version:
+    description: Platform version including the Minecraft prefix
+    value: ${{ steps.target.outputs.version }}
+  minecraft:
+    description: Minecraft version
+    value: ${{ steps.target.outputs.minecraft }}
+  loader:
+    description: Mod loader
+    value: ${{ steps.target.outputs.loader }}
+  java:
+    description: Java runtime required by the mod
+    value: ${{ steps.target.outputs.java }}
+
+runs:
+  using: composite
+  steps:
+    - name: Select module and version
+      id: target
+      shell: bash
+      env:
+        RT_MODULE: ${{ inputs.module }}
+        RT_TAG: ${{ inputs.tag }}
+      run: python3 .github/scripts/artifact.py select
+
+    - name: Install Java 17 toolchain for Forge
+      if: steps.target.outputs.java == '17'
+      uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+      with:
+        distribution: temurin
+        java-version: '17'
+
+    - name: Install Gradle JVM
+      uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+      with:
+        distribution: temurin
+        java-version: ${{ steps.target.outputs.java == '25' && '25' || '21' }}
+
+    - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      with:
+        cache-provider: basic
+
+    - name: Compile, test and package
+      shell: bash
+      env:
+        MODULE: ${{ steps.target.outputs.module }}
+        MOD_VERSION: ${{ steps.target.outputs.mod_version }}
+      run: |
+        prefix=":${MODULE}:"
+        if [[ "$MODULE" == neoforge-26-1-2 ]]; then
+          cd "$MODULE"
+          prefix=""
+        fi
+        ./gradlew "${prefix}compileJava" "${prefix}test" "${prefix}build" \
+          "-Pmod_version=$MOD_VERSION" --console=plain --no-daemon --max-workers=2
+
+    - name: Upload JUnit results
+      if: always() && steps.target.outcome == 'success'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: tests-${{ steps.target.outputs.module }}
+        path: ${{ steps.target.outputs.module }}/build/test-results/test/*.xml
+        if-no-files-found: error
+        retention-days: 7
+
+    - name: Check packaged metadata and stage the exact JAR
+      shell: bash
+      env:
+        RT_MODULE: ${{ inputs.module }}
+        RT_TAG: ${{ inputs.tag }}
+      run: python3 .github/scripts/artifact.py stage
+
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: ReverseTerminal-${{ steps.target.outputs.version }}
+        path: dist/
+        if-no-files-found: error
+        retention-days: 7

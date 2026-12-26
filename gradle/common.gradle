@@ -1,5 +1,7 @@
 def mod = new Properties()
 project.file('../gradle/mod.properties').withInputStream { mod.load(it) }
+// Keep release-tag hotfixes in sync across the JAR name and the expanded mod metadata.
+mod.mod_version = providers.gradleProperty('mod_version').getOrElse(mod.mod_version)
 mod.each { key, value -> project.ext.set(key, value) }
 
 group = mod_group_id

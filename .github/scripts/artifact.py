@@ -1,0 +1,96 @@
+"""Select one RT build and verify the JAR before it leaves the build job."""
+
+import json
+import os
+import re
+import shutil
+import sys
+import tomllib
+from pathlib import Path
+from zipfile import ZipFile
+
+
+def properties(path):
+    # RT uses simple key=value lines in its shared and per-module properties.
+    return dict(line.strip().split("=", 1) for line in path.read_text(encoding="utf-8").splitlines()
+                if "=" in line and not line.lstrip().startswith(("#", "!")))
+
+
+def select(module, tag):
+    if bool(module) == bool(tag):
+        raise ValueError("Specify exactly one CI module or release tag")
+
+    base = properties(Path("gradle/mod.properties"))["mod_version"]
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?", base):
+        raise ValueError("Invalid mod_version in gradle/mod.properties")
+
+    for target in ("forge-1-20-1", "neoforge-1-21-1", "neoforge-26-1-2"):
+        loader = target.split("-")[0]
+        props = properties(Path(target) / "gradle.properties")
+        mc = props["minecraft_version"]
+        version = base
+        if tag:
+            match = re.fullmatch(r"v?" + re.escape(f"{mc}-{base}") + r"(-hotfix[0-9]+)?", tag)
+            if not match:
+                continue
+            version += match[1] or ""
+            if "SNAPSHOT" in base.upper() or "SNAPSHOT" in props["myotus_version"].upper():
+                raise ValueError("RT and Myotus must both use published versions for a release")
+        elif module != target:
+            continue
+
+        return dict(module=target, minecraft=mc, loader=loader, java=props["java_version"],
+                    mod_version=version, version=f"{mc}-{version}", jar=f"ReverseTerminal-{mc}-{version}.jar")
+    raise ValueError(f"Unknown module or tag. Expected [v]<minecraft>-{base}[-hotfixN]")
+
+
+def stage(target, tag):
+    module = Path(target["module"])
+    props = properties(module / "gradle.properties")
+    jar = module / "build/libs" / target["jar"]
+    manifest = "mods.toml" if target["loader"] == "forge" else "neoforge.mods.toml"
+    with ZipFile(jar) as archive:
+        meta = tomllib.loads(archive.read("META-INF/" + manifest).decode())
+        mods = [(mod["modId"], mod["version"]) for mod in meta["mods"]]
+        if mods != [("reverseterminal", target["mod_version"])]:
+            raise ValueError(f"Unexpected mod ID or version in {jar}: {mods}")
+        archive.getinfo("me/myogoo/reverseterminal/ReverseTerminal.class")
+        deps = {d["modId"]: d for d in meta["dependencies"]["reverseterminal"]}
+        expected = {
+            "minecraft": f"[{target['minecraft']}]",
+            target["loader"]: props["platform_range"],
+            "ae2": props["ae2_range"],
+            "myotus": f"[{props['myotus_version']},)",
+        }
+        for name, constraint in expected.items():
+            dep = deps[name]
+            required = dep.get("mandatory") if target["loader"] == "forge" else dep.get("type") == "required"
+            if not required or dep["versionRange"] != constraint:
+                raise ValueError(f"{jar} must require {name} {constraint}")
+
+    dist = Path("dist")
+    dist.mkdir(exist_ok=True)
+    if tag:
+        event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+        notes = (event["release"].get("body") or "").strip()
+        changelog = Path("CHANGELOG.md")
+        if not notes and changelog.is_file():
+            notes = changelog.read_text(encoding="utf-8").strip()
+        if not notes:
+            raise ValueError("Provide a GitHub Release description or a non-empty CHANGELOG.md")
+        (dist / "release-notes.md").write_text(notes + "\n", encoding="utf-8")
+    shutil.copyfile(jar, dist / jar.name)
+
+
+if __name__ == "__main__":
+    release_tag = os.environ.get("RT_TAG", "")
+    selected = select(os.environ.get("RT_MODULE", ""), release_tag)
+    if sys.argv[1:] == ["select"]:
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            for key, value in selected.items():
+                print(f"{key}={value}", file=output)
+        print(f"Selected {selected['module']} → {selected['jar']}")
+    elif sys.argv[1:] == ["stage"]:
+        stage(selected, release_tag)
+    else:
+        raise SystemExit("Usage: artifact.py select|stage")
