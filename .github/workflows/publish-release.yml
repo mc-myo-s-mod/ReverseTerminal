@@ -112,6 +112,7 @@ jobs:
           dependencies: |
             ae2(required){modrinth:XxWD5pD3}{curseforge:223794}
             myotus(required){modrinth:32YA23Pp}{curseforge:1496024}
+            ae2wtlib(optional){modrinth:pNabrMMw}{curseforge:459929}
           retry-attempts: 2
           retry-delay: 10000
           fail-mode: fail

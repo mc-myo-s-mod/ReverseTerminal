@@ -67,6 +67,11 @@ def stage(target, tag):
             required = dep.get("mandatory") if target["loader"] == "forge" else dep.get("type") == "required"
             if not required or dep["versionRange"] != constraint:
                 raise ValueError(f"{jar} must require {name} {constraint}")
+        wireless = deps["ae2wtlib"]
+        optional = (wireless.get("mandatory") is False if target["loader"] == "forge"
+                    else wireless.get("type") == "optional")
+        if not optional or not wireless["versionRange"].startswith(f"[{props['ae2wtlib_version']},"):
+            raise ValueError(f"{jar} must declare AE2WTLib as an optional dependency")
 
     dist = Path("dist")
     dist.mkdir(exist_ok=True)
