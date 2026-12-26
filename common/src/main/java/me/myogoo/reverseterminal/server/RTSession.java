@@ -12,7 +12,6 @@ import appeng.api.stacks.AEItemKey;
 import appeng.api.storage.StorageHelper;
 import me.myogoo.reverseterminal.RTAction;
 import me.myogoo.reverseterminal.RTPlayerSlots;
-import me.myogoo.reverseterminal.RTStatus;
 import me.myogoo.reverseterminal.network.RTNetwork;
 import me.myogoo.reverseterminal.network.RTRequest;
 import me.myogoo.reverseterminal.network.RTCraftingStatus;
@@ -76,7 +75,7 @@ final class RTSession {
                     target.part().minimized(), previous));
         } else if (color != cableColor) {
             color = cableColor;
-            send(RTUpdate.Kind.COLOR, RTStatus.NONE, RTUpdate.colorData(color));
+            send(RTUpdate.Kind.COLOR, RTUpdate.colorData(color));
         }
         var view = inventory;
         if (view == null) return;
@@ -89,12 +88,11 @@ final class RTSession {
         var status = view.craftingStatus(online, tick);
         if (inventory != view || !host.current()) return;
         if (!status.equals(lastStatus)) {
-            send(RTUpdate.Kind.CRAFTING_STATUS, RTStatus.NONE, status.encode());
+            send(RTUpdate.Kind.CRAFTING_STATUS, status.encode());
             lastStatus = status;
         }
-        if (!changes.isEmpty() && !RTWire.write(player.level().registryAccess(), changes,
-                bytes -> send(RTUpdate.Kind.DELTA, RTStatus.NONE, bytes))) {
-            message(RTStatus.SKIPPED);
+        if (!changes.isEmpty()) {
+            RTWire.write(player.level().registryAccess(), changes, bytes -> send(RTUpdate.Kind.DELTA, bytes));
         }
     }
 
@@ -112,19 +110,13 @@ final class RTSession {
                 RTSessions.openCrafting(host, target, grid, null);
             } else {
                 var key = inventory.resolve(request.entryId());
-                if (key == null || !grid.getCraftingService().isCraftable(key)) {
-                    message(RTStatus.UNAVAILABLE);
-                    return;
-                }
+                if (key == null || !grid.getCraftingService().isCraftable(key)) return;
                 RTSessions.openCrafting(host, target, grid, key);
             }
             return; // Opening an AE2 menu synchronously closes this session.
         }
         if (action == RTAction.DRAIN) {
-            if (!RTContainers.drain(player, menu, grid, source)) {
-                message(RTStatus.CONTAINER);
-                return;
-            }
+            if (!RTContainers.drain(player, menu, grid, source)) return;
         } else if (action == RTAction.FILL || action == RTAction.QUICK_TAKE) {
             var key = inventory.resolve(request.entryId());
             boolean quick = action == RTAction.QUICK_TAKE;
@@ -134,7 +126,6 @@ final class RTSession {
             } else if (quick && !(key instanceof AEFluidKey)) {
                 return;
             } else if (!RTContainers.fill(player, menu, grid, source, key)) {
-                message(RTStatus.CONTAINER);
                 menu.broadcastChanges(); // a borrowed bucket could not be returned
                 return;
             } else if (quick) {
@@ -147,10 +138,7 @@ final class RTSession {
             int count = action == RTAction.PUT_ONE ? 1 : carried.getCount();
             var inserted = StorageHelper.poweredInsert(grid.getEnergyService(), grid.getStorageService().getInventory(),
                     AEItemKey.of(carried), count, source);
-            if (inserted == 0) {
-                message(RTStatus.FULL);
-                return;
-            }
+            if (inserted == 0) return;
             var remainder = carried.copy();
             remainder.shrink((int) inserted);
             menu.setCarried(remainder.isEmpty() ? ItemStack.EMPTY : remainder);
@@ -197,11 +185,7 @@ final class RTSession {
                     refundPlayerSlot(slot, stack.copyWithCount((int) amount));
                     return amount;
                 });
-        if (inserted <= 0) {
-            message(RTStatus.FULL);
-            return false;
-        }
-        return true;
+        return inserted > 0;
     }
 
     private void refundPlayerSlot(Slot slot, ItemStack stack) {
@@ -238,10 +222,7 @@ final class RTSession {
         var stack = key.toStack();
         int slot = inv.getSlotWithRemainingSpace(stack);
         if (slot < 0) slot = inv.getFreeSlot();
-        if (slot < 0) {
-            message(RTStatus.FULL);
-            return false;
-        }
+        if (slot < 0) return false;
         var existing = inv.getItem(slot);
         if (!existing.isEmpty() && !key.equals(AEItemKey.of(existing))) return false;
         int capacity = Math.min(stack.getMaxStackSize(), inv.getMaxStackSize()) - existing.getCount();
@@ -268,22 +249,18 @@ final class RTSession {
         lastStatus = null;
         if (!player.hasDisconnected()) {
             try {
-                RTNetwork.send(player, new RTUpdate(menu.containerId, closedToken, RTUpdate.Kind.CLOSE, RTStatus.NONE, EMPTY));
+                RTNetwork.send(player, new RTUpdate(menu.containerId, closedToken, RTUpdate.Kind.CLOSE, EMPTY));
             } catch (RuntimeException e) {
                 LogUtils.getLogger().debug("Could not send RT terminal closure", e);
             }
         }
     }
 
-    private void message(RTStatus status) {
-        send(RTUpdate.Kind.MESSAGE, status, EMPTY);
-    }
-
     void syncPlayerSlots(byte[] data) {
-        send(RTUpdate.Kind.PLAYER_SLOTS, RTStatus.NONE, data);
+        send(RTUpdate.Kind.PLAYER_SLOTS, data);
     }
 
-    private void send(RTUpdate.Kind kind, RTStatus status, byte[] data) {
-        if (token != 0 && host.current()) RTNetwork.send(player, new RTUpdate(menu.containerId, token, kind, status, data));
+    private void send(RTUpdate.Kind kind, byte[] data) {
+        if (token != 0 && host.current()) RTNetwork.send(player, new RTUpdate(menu.containerId, token, kind, data));
     }
 }

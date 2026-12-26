@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 import appeng.menu.me.common.GridInventoryEntry;
 import io.netty.buffer.Unpooled;
 import me.myogoo.reverseterminal.RTAction;
-import me.myogoo.reverseterminal.RTStatus;
 import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.FriendlyByteBuf;
@@ -121,10 +120,10 @@ final class RTWireTest {
     @Test
     void depositCapabilityRequiresAnOpenOrResumeAnnouncement() {
         byte[] supported = { RTUpdate.FEATURE_PUT_PLAYER_SLOT };
-        assertFalse(new RTUpdate(1, 42L, RTUpdate.Kind.OPEN, RTStatus.NONE, new byte[0]).supportsPlayerSlotDeposit());
-        assertTrue(new RTUpdate(1, 42L, RTUpdate.Kind.OPEN, RTStatus.NONE, supported).supportsPlayerSlotDeposit());
-        assertTrue(new RTUpdate(1, 42L, RTUpdate.Kind.RESUME, RTStatus.NONE, supported).supportsPlayerSlotDeposit());
-        assertFalse(new RTUpdate(1, 42L, RTUpdate.Kind.DELTA, RTStatus.NONE, supported).supportsPlayerSlotDeposit());
+        assertFalse(new RTUpdate(1, 42L, RTUpdate.Kind.OPEN, new byte[0]).supportsPlayerSlotDeposit());
+        assertTrue(new RTUpdate(1, 42L, RTUpdate.Kind.OPEN, supported).supportsPlayerSlotDeposit());
+        assertTrue(new RTUpdate(1, 42L, RTUpdate.Kind.RESUME, supported).supportsPlayerSlotDeposit());
+        assertFalse(new RTUpdate(1, 42L, RTUpdate.Kind.DELTA, supported).supportsPlayerSlotDeposit());
     }
     @Test
     void terminalAnnouncementsCarryIndependentSidesAndCraftingContinuations() {
@@ -165,7 +164,7 @@ final class RTWireTest {
     @Test
     void colorChangeAndMalformedAnnouncementsCannotClaimAPanel() {
         byte[] color = RTUpdate.colorData(0x1234ff);
-        var repaint = new RTUpdate(9, 820, RTUpdate.Kind.COLOR, RTStatus.NONE, color);
+        var repaint = new RTUpdate(9, 820, RTUpdate.Kind.COLOR, color);
         assertEquals(0x1234ff, repaint.cableColor());
         assertEquals(-1, repaint.side());
         assertFalse(repaint.primary());
@@ -173,7 +172,7 @@ final class RTWireTest {
 
         var open = RTUpdate.opening(9, 820, Direction.NORTH, 0x1234ff, true, true, 0);
         for (int size = 0; size < open.data().length; size++) {
-            var truncated = new RTUpdate(open.menuId(), open.session(), open.kind(), open.status(),
+            var truncated = new RTUpdate(open.menuId(), open.session(), open.kind(),
                     Arrays.copyOf(open.data(), size));
             assertEquals(-1, truncated.side());
             assertFalse(truncated.primary());
@@ -183,6 +182,6 @@ final class RTWireTest {
 
         var outOfBounds = open.data().clone();
         outOfBounds[1] = 6;
-        assertEquals(-1, new RTUpdate(9, 820, RTUpdate.Kind.OPEN, RTStatus.NONE, outOfBounds).side());
+        assertEquals(-1, new RTUpdate(9, 820, RTUpdate.Kind.OPEN, outOfBounds).side());
     }
 }

@@ -2,12 +2,11 @@ package me.myogoo.reverseterminal.network;
 
 import java.nio.ByteBuffer;
 
-import me.myogoo.reverseterminal.RTStatus;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 
-/** An independently decodable part of an ME update, or a status notification. */
-public record RTUpdate(int menuId, long session, Kind kind, RTStatus status, byte[] data) {
+/** An independently decodable part of an ME update. */
+public record RTUpdate(int menuId, long session, Kind kind, byte[] data) {
     public static final int MAX_BYTES = 512 * 1024;
     public static final byte FEATURE_PUT_PLAYER_SLOT = 1;
     private static final byte PRIMARY = 2;
@@ -16,7 +15,7 @@ public record RTUpdate(int menuId, long session, Kind kind, RTStatus status, byt
     private static final int OPEN_BYTES = 2 + COLOR_BYTES;
     private static final int RESUME_BYTES = OPEN_BYTES + Long.BYTES;
 
-    public enum Kind { OPEN, RESUME, DELTA, CLOSE, MESSAGE, CRAFTING_STATUS, COLOR, PLAYER_SLOTS }
+    public enum Kind { OPEN, RESUME, DELTA, CLOSE, CRAFTING_STATUS, COLOR, PLAYER_SLOTS }
 
     public static RTUpdate opening(int menuId, long token, Direction side, int color, boolean primary,
             boolean minimized, long previous) {
@@ -25,7 +24,7 @@ public record RTUpdate(int menuId, long session, Kind kind, RTStatus status, byt
         info.put((byte) side.ordinal());
         info.put(colorData(color));
         if (previous != 0) info.putLong(previous);
-        return new RTUpdate(menuId, token, previous == 0 ? Kind.OPEN : Kind.RESUME, RTStatus.NONE, info.array());
+        return new RTUpdate(menuId, token, previous == 0 ? Kind.OPEN : Kind.RESUME, info.array());
     }
 
     public static byte[] colorData(int rgb) {
@@ -72,12 +71,11 @@ public record RTUpdate(int menuId, long session, Kind kind, RTStatus status, byt
         buffer.writeVarInt(menuId);
         buffer.writeLong(session);
         buffer.writeEnum(kind);
-        buffer.writeEnum(status);
         buffer.writeByteArray(data);
     }
 
     public static RTUpdate decode(FriendlyByteBuf buffer) {
         return new RTUpdate(buffer.readVarInt(), buffer.readLong(), buffer.readEnum(Kind.class),
-                buffer.readEnum(RTStatus.class), buffer.readByteArray(MAX_BYTES));
+                buffer.readByteArray(MAX_BYTES));
     }
 }

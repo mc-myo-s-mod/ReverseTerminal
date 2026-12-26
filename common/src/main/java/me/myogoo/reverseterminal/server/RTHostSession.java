@@ -21,7 +21,7 @@ import net.minecraft.world.phys.BlockHitResult;
 /** An authorized machine menu and its independent ME terminal subscriptions. */
 final class RTHostSession {
     private static final Logger LOG = LogUtils.getLogger();
-    private static final int MAX_ACTIONS_PER_TICK = 16;
+    private static final int MAX_ACTIONS_PER_TICK = 36;
     private static final Direction[] SIDES = Direction.values();
     private static final int DISCOVERY_INTERVAL = 10;
     private static final int RESUME_GRACE_TICKS = 40;

@@ -2,6 +2,7 @@ package me.myogoo.reverseterminal.client;
 
 import java.lang.ref.WeakReference;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -53,6 +54,15 @@ public final class RTClientEvents {
         }
     }
 
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onInventoryDepositDrag(ScreenEvent.MouseDragged.Pre event) {
+        var client = Minecraft.getInstance();
+        boolean altOnly = client.hasAltDown() && !client.hasShiftDown() && !client.hasControlDown();
+        if (RTInventoryClicks.drag(event.getScreen(), event.getMouseX(), event.getMouseY(), event.getMouseButton(), altOnly)) {
+            event.setCanceled(true);
+        }
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onInventoryDepositRelease(ScreenEvent.MouseButtonReleased.Pre event) {
         if (RTInventoryClicks.release(event.getScreen(), event.getButton())) event.setCanceled(true);
@@ -72,6 +82,7 @@ public final class RTClientEvents {
 
     @SubscribeEvent
     public static void onClosing(ScreenEvent.Closing event) {
+        RTInventoryClicks.clear(event.getScreen());
         RTCraftingCursor.closing(event.getScreen());
     }
 }

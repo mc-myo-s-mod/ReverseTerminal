@@ -106,18 +106,33 @@ public final class RTClientState {
         return selected == session.token;
     }
 
-    static boolean depositPlayerSlot(AbstractContainerMenu menu, Slot slot) {
-        if (!owns(menu)) return false;
-        int version = slotVersions.get(slot.getContainerSlot());
-        if (version == 0) return false;
+    private static RTClientSession depositTarget(AbstractContainerMenu menu) {
+        if (!owns(menu)) return null;
         // Never broadcast an inventory click. Prefer the last used expanded grid.
         RTClientSession first = null;
         for (var session : sessions.values()) {
             if (!RTOverlay.expanded(Minecraft.getInstance().screen, session)) continue;
-            if (session.token == selected) return session.depositPlayerSlot(slot, version);
+            if (session.token == selected) return session;
             if (first == null) first = session;
         }
-        return first != null && first.depositPlayerSlot(slot, version);
+        return first;
+    }
+
+    static boolean canDepositPlayerSlot(AbstractContainerMenu menu, Slot slot) {
+        var target = depositTarget(menu);
+        return target != null && target.canDepositPlayerSlots() && slotVersions.get(slot.getContainerSlot()) != 0;
+    }
+
+    static boolean hasDepositTarget(AbstractContainerMenu menu) {
+        var target = depositTarget(menu);
+        return target != null && target.canDepositPlayerSlots();
+    }
+
+    static boolean depositPlayerSlot(AbstractContainerMenu menu, Slot slot) {
+        var target = depositTarget(menu);
+        if (target == null) return false;
+        int version = slotVersions.get(slot.getContainerSlot());
+        return version != 0 && target.depositPlayerSlot(slot, version);
     }
 
     static void clear() {
@@ -129,6 +144,7 @@ public final class RTClientState {
     }
 
     private static void closeMenu() {
+        RTInventoryClicks.clear();
         var previous = List.copyOf(sessions.values());
         sessions.clear();
         slotVersions.clear();

@@ -10,15 +10,18 @@ import net.minecraft.world.item.ItemStack;
 public final class RTPlayerSlots {
     private RTPlayerSlots() {}
 
-    public static Slot depositSource(AbstractContainerMenu menu, Player player, int menuSlot) {
-        if (player.containerMenu != menu || menuSlot < 0 || menuSlot >= menu.slots.size()
-                || !menu.getCarried().isEmpty()) return null;
-        var slot = menu.getSlot(menuSlot);
-        var inventory = player.getInventory();
-        if (slot.container != inventory) return null;
+    public static boolean isInventorySlot(AbstractContainerMenu menu, Player player, Slot slot) {
+        if (player.containerMenu != menu || !menu.getCarried().isEmpty() || slot == null) return false;
+        if (slot.container != player.getInventory()) return false;
         int index = slot.getContainerSlot();
-        if (index < 0 || index >= Inventory.INVENTORY_SIZE || !slot.isActive() || !slot.mayPickup(player)) return null;
-        var stack = inventory.getItem(index);
+        return index >= 0 && index < Inventory.INVENTORY_SIZE && slot.isActive();
+    }
+
+    public static Slot depositSource(AbstractContainerMenu menu, Player player, int menuSlot) {
+        if (menuSlot < 0 || menuSlot >= menu.slots.size()) return null;
+        var slot = menu.getSlot(menuSlot);
+        if (!isInventorySlot(menu, player, slot) || !slot.mayPickup(player)) return null;
+        var stack = player.getInventory().getItem(slot.getContainerSlot());
         // Ignore virtual or special-purpose slots even when they wrap the player inventory.
         return !stack.isEmpty() && slot.getItem() == stack && slot.mayPlace(stack) ? slot : null;
     }

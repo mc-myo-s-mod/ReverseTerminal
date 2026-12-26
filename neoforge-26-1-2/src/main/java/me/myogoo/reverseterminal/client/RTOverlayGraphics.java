@@ -21,7 +21,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 
 final class RTOverlayGraphics extends RTPanelTooltip {
@@ -96,10 +95,6 @@ final class RTOverlayGraphics extends RTPanelTooltip {
 
     void fill(PanelRect area, int color) {
         gui.fill(area.x(), area.y(), area.right(), area.bottom(), color);
-    }
-
-    void message(FormattedCharSequence line, int x, int y, int color) {
-        gui.text(Minecraft.getInstance().font, line, x, y, color, false);
     }
 
     void text(Component text, int x, int y, int color) {

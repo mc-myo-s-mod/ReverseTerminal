@@ -19,7 +19,7 @@ final class RTClientPlatform {
     static final int CHECKBOX_HEIGHT = 14;
     static final int RIGHT_BEVEL = 3;
     static final int CONTENT_RIGHT_MARGIN = 2;
-    static final int MINIMIZE_RIGHT_MARGIN = 2;
+    static final int MINIMIZE_RIGHT_MARGIN = -2;
 
     private RTClientPlatform() {}
 

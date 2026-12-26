@@ -3,7 +3,6 @@ package me.myogoo.reverseterminal.client;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import appeng.client.gui.me.common.Repo;
@@ -11,13 +10,11 @@ import appeng.menu.me.common.GridInventoryEntry;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import me.myogoo.reverseterminal.RTAction;
 import me.myogoo.reverseterminal.RTEntry;
-import me.myogoo.reverseterminal.RTStatus;
 import me.myogoo.reverseterminal.network.RTRequest;
 import me.myogoo.reverseterminal.network.RTUpdate;
 import me.myogoo.reverseterminal.network.RTCraftingStatus;
 import me.myogoo.reverseterminal.network.RTWire;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 
 /** AE2 serials and partially received frames are local to one grid, even on the same host menu. */
@@ -42,8 +39,6 @@ final class RTClientSession {
     private final List<GridInventoryEntry> pending = new ArrayList<>();
     private final LongOpenHashSet known = new LongOpenHashSet();
     private long revision;
-    private Component message;
-    private long messageUntil;
     private RTCraftingStatus crafting = RTCraftingStatus.EMPTY;
 
     RTClientSession(RTUpdate opening, Preferences preferences, RTOverlay.View view) {
@@ -68,13 +63,10 @@ final class RTClientSession {
     void accept(RTUpdate update) {
         if (update.kind() == RTUpdate.Kind.COLOR) {
             cableColor = update.cableColor();
-        } else if (update.kind() == RTUpdate.Kind.MESSAGE) {
-            show(update.status());
         } else if (update.kind() == RTUpdate.Kind.CRAFTING_STATUS) {
             crafting = RTCraftingStatus.decode(update.data());
         } else if (update.kind() == RTUpdate.Kind.DELTA) {
             var frame = RTWire.read(Minecraft.getInstance().player.level().registryAccess(), update.data());
-            if (!frame.complete()) show(RTStatus.SKIPPED);
             for (var entry : frame.entries()) {
                 // Ignore subsequent serial-only deltas for keys skipped by either codec.
                 if (entry.getWhat() != null) known.add(entry.getSerial());
@@ -90,11 +82,6 @@ final class RTClientSession {
                 revision++;
             }
         }
-    }
-
-    private void show(RTStatus status) {
-        message = Component.translatable("gui.reverseterminal.status." + status.name().toLowerCase(Locale.ROOT));
-        messageUntil = System.nanoTime() + 4_000_000_000L;
     }
 
     void setPaused(boolean paused) {
@@ -118,10 +105,6 @@ final class RTClientSession {
         return revision;
     }
 
-    Component status() {
-        return System.nanoTime() < messageUntil ? message : null;
-    }
-
     void send(RTAction action, int entryId) {
         var menu = RTClientState.ownerOf(this);
         if (menu != null) RTSortSource.send(new RTRequest(menu.containerId, token, action, entryId));
@@ -130,6 +113,10 @@ final class RTClientSession {
     void setMinimized(boolean value) {
         minimized = value;
         send(RTAction.SET_MINIMIZED, value ? 1 : 0);
+    }
+
+    boolean canDepositPlayerSlots() {
+        return playerSlotDeposit;
     }
 
     boolean depositPlayerSlot(Slot slot, int version) {

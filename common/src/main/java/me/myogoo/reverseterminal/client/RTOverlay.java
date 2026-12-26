@@ -406,7 +406,6 @@ public abstract class RTOverlay extends FloatingPanel {
             filter();
             scrollbar.tick();
             drawStorage(graphics, mouseX, mouseY);
-            drawMessage(graphics, mouseY);
         }
 
         if (resize.enabled()) drawResizeGrip(graphics, mouseX, mouseY);
@@ -442,28 +441,6 @@ public abstract class RTOverlay extends FloatingPanel {
             for (int i = 0; i < 3; ++i) {
                 graphics.fill(new PanelRect(grip.x() + grip.width() / 2 - 1, grip.y() + 5 + i * 3, 2, 1), style.text);
             }
-        }
-    }
-
-    private void drawMessage(RTOverlayGraphics graphics, int mouseY) {
-        var message = session.status();
-        if (message == null) return;
-        // Keep the query, scrollbar and hovered row visible, even at the smallest size.
-        var first = placement.cell(0);
-        var last = placement.cell(placement.columns() * placement.rows() - 1);
-        var font = Minecraft.getInstance().font;
-        int width = last.right() - first.x();
-        int height = last.bottom() - first.y();
-        var lines = font.split(message, width - 8);
-        int count = Math.min(lines.size(), (height - RTPanelLayout.CELL - 6) / font.lineHeight);
-        if (count <= 0) return;
-        int h = count * font.lineHeight + 6;
-        int y = mouseY < first.y() + height / 2 ? last.bottom() - h : first.y();
-        graphics.fill(new PanelRect(first.x(), y, width, h), 0xf02b2b40);
-        for (int i = 0; i < count; i++) {
-            var line = lines.get(i);
-            graphics.message(line, first.x() + (width - font.width(line)) / 2,
-                    y + 3 + i * font.lineHeight, 0xfff5f5ff);
         }
     }
 
@@ -706,10 +683,17 @@ public abstract class RTOverlay extends FloatingPanel {
     protected boolean keyPressed(int key, int scan, int modifiers) {
         if (resize.active()) return true;
         if (key == GLFW.GLFW_KEY_ESCAPE && toolbar.closePopup()) return true;
-        if (!isEditing()) return false;
+        if (!isEditing() || isModifierKey(key)) return false;
         if (key == GLFW.GLFW_KEY_ESCAPE) unfocus();
         else pressKey(search, key, scan, modifiers);
         return true;
+    }
+
+    private static boolean isModifierKey(int key) {
+        return key == GLFW.GLFW_KEY_LEFT_SHIFT || key == GLFW.GLFW_KEY_RIGHT_SHIFT
+                || key == GLFW.GLFW_KEY_LEFT_CONTROL || key == GLFW.GLFW_KEY_RIGHT_CONTROL
+                || key == GLFW.GLFW_KEY_LEFT_ALT || key == GLFW.GLFW_KEY_RIGHT_ALT
+                || key == GLFW.GLFW_KEY_LEFT_SUPER || key == GLFW.GLFW_KEY_RIGHT_SUPER;
     }
 
     @Override

@@ -1,5 +1,6 @@
 package me.myogoo.reverseterminal.client;
 
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.InputEvent;
@@ -42,6 +43,14 @@ public final class RTClientEvents {
         }
     }
 
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onInventoryDepositDrag(ScreenEvent.MouseDragged.Pre event) {
+        boolean altOnly = Screen.hasAltDown() && !Screen.hasShiftDown() && !Screen.hasControlDown();
+        if (RTInventoryClicks.drag(event.getScreen(), event.getMouseX(), event.getMouseY(), event.getMouseButton(), altOnly)) {
+            event.setCanceled(true);
+        }
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onInventoryDepositRelease(ScreenEvent.MouseButtonReleased.Pre event) {
         if (RTInventoryClicks.release(event.getScreen(), event.getButton())) event.setCanceled(true);
@@ -61,6 +70,7 @@ public final class RTClientEvents {
 
     @SubscribeEvent
     public static void onClosing(ScreenEvent.Closing event) {
+        RTInventoryClicks.clear(event.getScreen());
         RTCraftingCursor.closing(event.getScreen());
     }
 }
