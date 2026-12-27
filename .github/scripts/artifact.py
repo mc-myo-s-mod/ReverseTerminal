@@ -30,7 +30,7 @@ def select(module, tag):
         mc = props["minecraft_version"]
         version = base
         if tag:
-            match = re.fullmatch(r"v?" + re.escape(f"{mc}-{base}") + r"(-hotfix[0-9]+)?", tag)
+            match = re.fullmatch(r"v?" + re.escape(f"{mc}-{base}") + r"(-hotfix[0-9]*)?", tag)
             if not match:
                 continue
             version += match[1] or ""
@@ -42,6 +42,24 @@ def select(module, tag):
         return dict(module=target, minecraft=mc, loader=loader, java=props["java_version"],
                     mod_version=version, version=f"{mc}-{version}", jar=f"ReverseTerminal-{mc}-{version}.jar")
     raise ValueError(f"Unknown module or tag. Expected [v]<minecraft>-{base}[-hotfixN]")
+
+
+def release_notes(target, event):
+    release = event.get("release")
+    if event.get("action") != "published" or not release:
+        raise ValueError("Publishing requires a published GitHub Release")
+    body = (release.get("body") or "").strip()
+    if body:
+        return body
+
+    # Minecraft-specific notes can override the shared RT changelog.
+    for path in (Path("docs/releases") / f"{target['version']}.md",
+                 Path("docs/releases") / f"{target['mod_version']}.md", Path("CHANGELOG.md")):
+        if path.is_file():
+            notes = path.read_text(encoding="utf-8").strip()
+            if notes:
+                return notes
+    raise ValueError("Provide a GitHub Release description or a non-empty changelog")
 
 
 def stage(target, tag):
@@ -77,12 +95,7 @@ def stage(target, tag):
     dist.mkdir(exist_ok=True)
     if tag:
         event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
-        notes = (event["release"].get("body") or "").strip()
-        changelog = Path("CHANGELOG.md")
-        if not notes and changelog.is_file():
-            notes = changelog.read_text(encoding="utf-8").strip()
-        if not notes:
-            raise ValueError("Provide a GitHub Release description or a non-empty CHANGELOG.md")
+        notes = release_notes(target, event)
         (dist / "release-notes.md").write_text(notes + "\n", encoding="utf-8")
     shutil.copyfile(jar, dist / jar.name)
 

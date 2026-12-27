@@ -27,6 +27,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check release tag selection and notes
+        run: python3 -m unittest discover -s .github/scripts
+
       - uses: ./.github/actions/build-rt
         with:
           module: ${{ matrix.module }}
