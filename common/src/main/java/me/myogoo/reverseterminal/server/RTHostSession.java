@@ -13,6 +13,7 @@ import appeng.api.networking.IGrid;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.parts.PartHelper;
 import appeng.menu.me.common.MEStorageMenu;
+import me.myogoo.reverseterminal.RTAction;
 import me.myogoo.reverseterminal.network.RTRequest;
 import me.myogoo.reverseterminal.network.RTUpdate;
 import me.myogoo.reverseterminal.part.ReverseTerminalPart;
@@ -35,12 +36,16 @@ final class RTHostSession {
 
     final ServerPlayer player;
     final AbstractContainerMenu menu;
-    final RTSlotTracker playerSlots;
+    private RTSlotTracker playerSlots;
     final RTMachine machine;
     private final List<RTSession> terminals = new ArrayList<>(Collections.nCopies(SIDES.length, null));
     private IGrid[] selected = new IGrid[SIDES.length];
     private boolean closed;
+    private boolean firstTick = true;
+    private boolean hasSources;
+    private int inventoryRevision;
     private int actions;
+    private long lastStartTick = Long.MIN_VALUE;
     private int primary = -1;
     private List<Terminal> returning;
     private int remainingReturnTicks;
@@ -49,13 +54,16 @@ final class RTHostSession {
         this.player = player;
         this.menu = menu;
         this.machine = machine;
-        playerSlots = new RTSlotTracker(player.getInventory());
     }
 
     boolean discover() {
+        inventoryRevision = player.getInventory().getTimesChanged();
+        boolean found = discoverWireless();
+        // Dormant menus watch only for the first radio. Do not repeat six block lookups
+        // on every ordinary container in a pack that happens to include WTLib.
+        if (!firstTick && !hasSources && !found) return false;
         var level = player.level();
-        boolean found = false;
-        if (machine != null) {
+        if (machine != null && machine.block() != null) {
             var block = machine.block();
             for (var side : SIDES) {
                 int index = side.ordinal();
@@ -74,6 +82,12 @@ final class RTHostSession {
             }
         }
 
+        hasSources = found;
+        return found;
+    }
+
+    private boolean discoverWireless() {
+        if (!RTWireless.enabled()) return false;
         // Keep the native wireless host (including its buffered power) while the exact stack is in place.
         for (int i = SIDES.length; i < terminals.size(); i++) {
             var previous = terminals.get(i);
@@ -87,7 +101,7 @@ final class RTHostSession {
         for (int i = SIDES.length; i < terminals.size(); i++) {
             if (terminals.get(i) != null) return true;
         }
-        return found;
+        return false;
     }
 
     private void remove(int index) {
@@ -165,11 +179,17 @@ final class RTHostSession {
         return null;
     }
 
-    boolean tick(long tick) {
+    boolean tick(RTLoadBudget budget) {
         actions = 0;
+        if (!current() || !player.isAlive() || player.isSpectator()) return false;
+        boolean initial = firstTick;
+        firstTick = false;
+        // Inventory changes catch a terminal taken out of this container. Periodic
+        // checks also cover Curios and item handlers without a vanilla change counter.
+        if (budget.tick() % DISCOVERY_INTERVAL == 0
+                || (!hasSources && inventoryRevision != player.getInventory().getTimesChanged())) discover();
+        if (!hasSources) return RTWireless.enabled();
         if (!valid()) return false;
-        // A player can pick up the radio and put it back without closing this menu.
-        if (tick % DISCOVERY_INTERVAL == 0 && !discover() && terminals.size() == SIDES.length) return false;
 
         // Decide all routes before opening any. A physical replacement must retire a duplicate
         // wireless subscription before sending its OPEN. Hidden radios never draw idle power.
@@ -182,7 +202,7 @@ final class RTHostSession {
             if (RTGridSelection.accepts(grid, displayed, selected, i)) {
                 try {
                     // A flat battery must not reserve the grid ahead of a working second terminal.
-                    if (terminal.target().tickPower(grid)) {
+                    if (terminal.canDisplay(grid)) {
                         selected[i] = grid;
                         if (primary < 0) primary = i;
                     }
@@ -201,30 +221,52 @@ final class RTHostSession {
             if (grid == null) continue;
             var terminal = terminals.get(i);
             try {
-                terminal.sync(grid, tick, i == primary, resumeToken(terminal, grid));
+                terminal.sync(grid, budget, i == primary, resumeToken(terminal, grid), initial);
                 if (route == null && terminal.grid() == grid) route = terminal;
             } catch (RuntimeException e) {
                 fail(terminal, e);
             }
         }
         if (route != null && current()) {
+            if (playerSlots == null) playerSlots = new RTSlotTracker(player.getInventory());
             var update = playerSlots.collect(menu, route.token());
             if (update != null) route.syncPlayerSlots(update);
         }
         return current();
     }
 
+    boolean matchesSlot(RTRequest request, int slot, ItemStack stack) {
+        return playerSlots != null && playerSlots.matches(request, slot, stack);
+    }
+
+    // Opening multiple panels must not trigger several cold grid scans on the same tick.
+    boolean beginInventory(long tick) {
+        if (lastStartTick == tick) return false;
+        lastStartTick = tick;
+        return true;
+    }
+
     void act(RTRequest request) {
-        if (request.menuId() != menu.containerId || actions >= MAX_ACTIONS_PER_TICK) return;
+        if (request.menuId() != menu.containerId || !current()) return;
         for (var terminal : terminals) {
             if (terminal == null || !terminal.matches(request.session())) continue;
+            // Demand only schedules work. The normal server tick validates this route before
+            // accessing AE2. Never lose a hide event to the inventory action rate limit.
+            if (request.action() == RTAction.SET_VIEW) {
+                terminal.setView(request.viewId(), RTSessions.currentTick());
+                return;
+            }
+            if (actions >= MAX_ACTIONS_PER_TICK) return;
             ++actions;
             if (!valid() || !terminal.matches(request.session())) return;
             try {
                 var online = terminal.candidateGrid();
                 if (online == null || terminal.grid() != online || !current() || !terminal.matches(request.session())) return;
                 if (terminal.target() instanceof RTWireless && online == displayedGrid()) return;
-                if (terminal.target().canAct()) terminal.act(request);
+                if (request.action() == RTAction.SET_MINIMIZED
+                        || terminal.hasActiveView(request.viewId()) && terminal.target().canAct()) {
+                    terminal.act(request);
+                }
             } catch (RuntimeException e) {
                 fail(terminal, e);
             }
@@ -234,7 +276,7 @@ final class RTHostSession {
 
     void close() {
         closed = true;
-        playerSlots.close(menu);
+        if (playerSlots != null) playerSlots.close(menu);
         for (var terminal : terminals) {
             if (terminal != null) terminal.close();
         }

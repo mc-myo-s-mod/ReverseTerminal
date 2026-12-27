@@ -9,6 +9,7 @@ import appeng.menu.me.crafting.CraftAmountMenu;
 import appeng.menu.me.crafting.CraftConfirmMenu;
 import appeng.menu.me.crafting.CraftingStatusMenu;
 import me.myogoo.reverseterminal.part.ReverseTerminalPart;
+import me.myogoo.reverseterminal.server.RTCraftingHost;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -113,7 +114,8 @@ final class RTCraftingCursor {
         if (!(screen instanceof AbstractContainerScreen<?> container)) return false;
         var menu = container.getMenu();
         return (menu instanceof CraftAmountMenu || menu instanceof CraftConfirmMenu || menu instanceof CraftingStatusMenu)
-                && menu instanceof ISubMenu subMenu && subMenu.getHost() instanceof ReverseTerminalPart;
+                && menu instanceof ISubMenu subMenu
+                && (subMenu.getHost() instanceof ReverseTerminalPart || subMenu.getHost() instanceof RTCraftingHost);
     }
 
     private record Snapshot(double x, double y, int width, int height, long time, boolean fromCrafting) {

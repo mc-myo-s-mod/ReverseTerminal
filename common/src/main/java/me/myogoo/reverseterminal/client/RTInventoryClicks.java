@@ -14,6 +14,7 @@ import org.lwjgl.glfw.GLFW;
 final class RTInventoryClicks {
     private static WeakReference<Screen> depositPress = new WeakReference<>(null);
     private static long draggedSlots;
+    private static long depositToken;
 
     private RTInventoryClicks() {}
 
@@ -24,15 +25,18 @@ final class RTInventoryClicks {
         var client = Minecraft.getInstance();
         var player = client.player;
         var menu = container.getMenu();
-        if (player == null || client.screen != screen || !RTClientState.hasDepositTarget(menu)) return false;
+        if (player == null || client.screen != screen) return false;
+        var target = RTClientState.depositTarget(menu);
+        if (target == null || !target.canDepositPlayerSlots()) return false;
         if (FloatingPanels.covers(screen, x, y) || container.getChildAt(x, y).isPresent()) return false;
         var hit = slotAt(container, x, y);
         if (hit == null || !RTPlayerSlots.isInventorySlot(menu, player, hit)) return false;
         if (hit.getItem().isEmpty()) {
-            if (!RTClientState.canDepositPlayerSlot(menu, hit)) return false;
-        } else if (RTPlayerSlots.depositSource(menu, player, hit.index) != hit || !depositOnce(menu, hit)) {
+            if (RTClientState.slotVersion(hit) == 0) return false;
+        } else if (RTPlayerSlots.depositSource(menu, player, hit.index) != hit || !depositOnce(target, hit)) {
             return false;
         }
+        depositToken = target.token;
         depositPress = new WeakReference<>(screen);
         return true;
     }
@@ -46,15 +50,17 @@ final class RTInventoryClicks {
         var client = Minecraft.getInstance();
         var player = client.player;
         var menu = container.getMenu();
-        if (player == null || client.screen != screen || !menu.getCarried().isEmpty()
-                || !RTClientState.hasDepositTarget(menu)) {
-            clear();
-            return false;
+        // Never choose a replacement grid during a gesture. After cancellation, consume
+        // the remaining drag and release so the machine cannot inherit half a click.
+        var target = RTClientState.pinnedTarget(menu, depositToken);
+        if (target == null || player == null || client.screen != screen || !menu.getCarried().isEmpty()) {
+            depositToken = 0;
+            return true;
         }
         if (altOnly && !FloatingPanels.covers(screen, x, y) && container.getChildAt(x, y).isEmpty()) {
             var hit = slotAt(container, x, y);
             if (hit != null && RTPlayerSlots.depositSource(menu, player, hit.index) == hit) {
-                depositOnce(menu, hit);
+                depositOnce(target, hit);
             }
         }
         return true;
@@ -67,8 +73,13 @@ final class RTInventoryClicks {
         return consumed;
     }
 
+    static void cancel(long token) {
+        if (depositToken == token) depositToken = 0;
+    }
+
     static void clear() {
         depositPress.clear();
+        depositToken = 0;
         draggedSlots = 0L;
     }
 
@@ -82,9 +93,10 @@ final class RTInventoryClicks {
         return (mask & bit) != 0 ? 0L : mask | bit;
     }
 
-    private static boolean depositOnce(AbstractContainerMenu menu, Slot hit) {
+    private static boolean depositOnce(RTClientSession target, Slot hit) {
         long next = claimSlot(draggedSlots, hit.getContainerSlot());
-        if (next == 0L || !RTClientState.depositPlayerSlot(menu, hit)) return false;
+        int version = RTClientState.slotVersion(hit);
+        if (next == 0L || version == 0 || !target.depositPlayerSlot(hit, version)) return false;
         draggedSlots = next;
         return true;
     }

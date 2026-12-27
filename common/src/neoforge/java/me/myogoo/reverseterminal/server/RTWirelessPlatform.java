@@ -4,7 +4,9 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 import appeng.api.config.Actionable;
+import appeng.api.config.PowerMultiplier;
 import appeng.api.networking.IGrid;
+import appeng.api.networking.IGridNode;
 import appeng.api.networking.energy.IEnergySource;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.stacks.AEKey;
@@ -18,6 +20,7 @@ import appeng.menu.locator.ItemMenuHostLocator;
 import appeng.menu.locator.MenuLocators;
 import appeng.menu.me.crafting.CraftAmountMenu;
 import appeng.menu.me.crafting.CraftingStatusMenu;
+import de.mari_023.ae2wtlib.api.AE2wtlibAPI;
 import de.mari_023.ae2wtlib.api.registration.UpgradeHelper;
 import de.mari_023.ae2wtlib.api.terminal.ItemWT;
 import de.mari_023.ae2wtlib.api.terminal.WTMenuHost;
@@ -35,17 +38,16 @@ import net.minecraft.world.phys.BlockHitResult;
 final class RTWirelessPlatform extends RTWireless {
     private static final String MINIMIZED = "reverseterminal:minimized";
 
-    private final ItemMenuHostLocator locator;
+    private final CraftingLocator locator;
     private final WirelessTerminalItem terminal;
     private WirelessTerminalMenuHost<?> host;
-    private CraftingLocator crafting;
     private boolean ready;
 
     private RTWirelessPlatform(ServerPlayer player, ItemStack stack, WirelessTerminalItem terminal,
             ItemMenuHostLocator locator) {
         super(player, stack);
         this.terminal = terminal;
-        this.locator = locator;
+        this.locator = new CraftingLocator(locator, this);
     }
 
     static void register(Item card) {
@@ -82,12 +84,12 @@ final class RTWirelessPlatform extends RTWireless {
     @Override
     boolean present() {
         return player.isAlive() && !player.isSpectator() && !player.hasDisconnected()
-                && locator.locateItem(player) == stack && hasCard(stack);
+                && locator.terminal.locateItem(player) == stack && hasCard(stack);
     }
 
     private WirelessTerminalMenuHost<?> host() {
         if (host == null) {
-            host = createHost(terminal, player, locator, (ignoredPlayer, ignoredMenu) -> {});
+            host = createHost(terminal, player, locator, CraftingLocator::returnToMachine);
         }
         return host;
     }
@@ -105,13 +107,28 @@ final class RTWirelessPlatform extends RTWireless {
     @Override
     IGrid onlineGrid() {
         if (!present()) return null;
-        var host = host();
+        return refreshGrid(host());
+    }
+
+    private static IGrid refreshGrid(WirelessTerminalMenuHost<?> host) {
         // updateLinkStatus and consumeIdlePower can recharge a Quantum Bridge terminal. Query
         // the access point only here so that suppressed candidates cannot consume network energy.
         if (host instanceof OverlayHost wtHost) wtHost.updateConnectedAccessPoint();
         else if (host instanceof NativeHost nativeHost) nativeHost.updateConnectedAccessPoint();
         var node = host.getActionableNode();
         return node != null && node.isActive() ? node.getGrid() : null;
+    }
+
+    private static boolean hasBufferedOrStoredPower(WirelessTerminalMenuHost<?> host) {
+        if (host instanceof OverlayHost wtHost) return wtHost.canRunWithoutRecharging();
+        return host.consumeIdlePower(Actionable.SIMULATE);
+    }
+
+    @Override
+    boolean availableWhileHidden(IGrid grid) {
+        var wireless = host();
+        return hasBufferedOrStoredPower(wireless)
+                || wireless instanceof OverlayHost wtHost && wtHost.canRechargeFrom(grid);
     }
 
     @Override
@@ -122,7 +139,7 @@ final class RTWirelessPlatform extends RTWireless {
         host.tick();
         var node = host.getActionableNode();
         ready = node != null && node.isActive() && node.getGrid() == grid
-                && host.getLinkStatus().connected() && host.consumeIdlePower(Actionable.SIMULATE);
+                && host.getLinkStatus().connected() && hasBufferedOrStoredPower(host);
         return ready;
     }
 
@@ -148,16 +165,21 @@ final class RTWirelessPlatform extends RTWireless {
     @Override
     void openCrafting(AEKey key) {
         var grid = onlineGrid();
-        if (grid == null || !host().consumeIdlePower(Actionable.SIMULATE)) return;
-        crafting = new CraftingLocator(locator, this, grid);
-        if (key == null) MenuOpener.open(CraftingStatusMenu.TYPE, player, crafting);
-        else CraftAmountMenu.open(player, crafting, key, key.getAmountPerUnit());
+        if (grid == null || !availableWhileHidden(grid)) return;
+        // Reuse the same actual host across AE2 submenus to retain its idle-power buffer.
+        locator.grid = grid;
+        if (key == null) MenuOpener.open(CraftingStatusMenu.TYPE, player, locator);
+        else CraftAmountMenu.open(player, locator, key, key.getAmountPerUnit());
     }
 
     @Override
     boolean ownsCraftHost(Object host) {
-        return crafting != null && host instanceof WirelessTerminalMenuHost<?> wireless
-                && wireless.getLocator() == crafting;
+        return locator.grid != null && host != null && host == this.host;
+    }
+
+    @Override
+    boolean validCraftHost(Object host, IGrid grid) {
+        return ownsCraftHost(host) && locator.grid == grid && onlineGrid() == grid && availableWhileHidden(grid);
     }
 
     private static WirelessTerminalMenuHost<?> createHost(WirelessTerminalItem terminal, Player player,
@@ -166,7 +188,8 @@ final class RTWirelessPlatform extends RTWireless {
         return new NativeHost(terminal, player, locator, returnToMenu);
     }
 
-    private static final class NativeHost extends WirelessTerminalMenuHost<WirelessTerminalItem> {
+    private static final class NativeHost extends WirelessTerminalMenuHost<WirelessTerminalItem>
+            implements RTCraftingHost {
         private NativeHost(WirelessTerminalItem terminal, Player player, ItemMenuHostLocator locator,
                 BiConsumer<Player, ISubMenu> returnToMenu) {
             super(terminal, player, locator, returnToMenu);
@@ -178,8 +201,9 @@ final class RTWirelessPlatform extends RTWireless {
         }
     }
 
-    private static final class OverlayHost extends WTMenuHost {
+    private static final class OverlayHost extends WTMenuHost implements RTCraftingHost {
         private boolean initialized;
+        private boolean probingPower;
 
         private OverlayHost(ItemWT terminal, Player player, ItemMenuHostLocator locator,
                 BiConsumer<Player, ISubMenu> returnToMenu) {
@@ -198,10 +222,48 @@ final class RTWirelessPlatform extends RTWireless {
             // refresh the power status after AE2WTLib has initialized its quantum link.
             if (initialized) super.updateLinkStatus();
         }
+
+        boolean canRunWithoutRecharging() {
+            // WTLib can recharge on SIMULATE. Suppress only its internal recharge lookup
+            // during this synchronous probe while retaining AE2's own idle-power buffer.
+            probingPower = true;
+            try {
+                return super.consumeIdlePower(Actionable.SIMULATE);
+            } finally {
+                probingPower = false;
+            }
+        }
+
+        @Override
+        public IGridNode getActionableNode() {
+            return probingPower ? null : super.getActionableNode();
+        }
+
+        boolean canRechargeFrom(IGrid grid) {
+            if (!AE2wtlibAPI.hasQuantumBridgeCard(this::getUpgrades)) return false;
+            var frequency = getQEFrequency();
+            if (!frequency.valid()) return false;
+            var bridge = findQuantumBridge(getPlayer().level(), frequency.result());
+            if (bridge.invalid() || bridge.host() == null) return false;
+            var node = bridge.host().getActionableNode();
+            if (node == null || node.getGrid() != grid) return false;
+            var energy = grid.getEnergyService();
+            double surplus = energy.getStoredPower() - energy.getMaxStoredPower() / 2;
+            return energy.isNetworkPowered() && surplus > 0
+                    && energy.extractAEPower(surplus, Actionable.SIMULATE, PowerMultiplier.ONE) > 0;
+        }
     }
 
-    private record CraftingLocator(ItemMenuHostLocator terminal, RTWirelessPlatform owner, IGrid grid)
-            implements ItemMenuHostLocator {
+    private static final class CraftingLocator implements ItemMenuHostLocator {
+        private final ItemMenuHostLocator terminal;
+        private final RTWirelessPlatform owner;
+        private IGrid grid;
+
+        private CraftingLocator(ItemMenuHostLocator terminal, RTWirelessPlatform owner) {
+            this.terminal = terminal;
+            this.owner = owner;
+        }
+
         private void write(FriendlyByteBuf buffer) {
             MenuLocators.writeToPacket(buffer, terminal);
         }
@@ -210,7 +272,7 @@ final class RTWirelessPlatform extends RTWireless {
             if (!(MenuLocators.readFromPacket(buffer) instanceof ItemMenuHostLocator terminal)) {
                 throw new IllegalArgumentException("Expected a wireless terminal inventory locator");
             }
-            return new CraftingLocator(terminal, null, null);
+            return new CraftingLocator(terminal, null);
         }
 
         @Override
@@ -225,14 +287,20 @@ final class RTWirelessPlatform extends RTWireless {
 
         @Override
         public ItemStack locateItem(Player player) {
-            if (player instanceof ServerPlayer && (owner == null || owner.player != player || owner.onlineGrid() != grid)) {
-                return ItemStack.EMPTY;
+            if (player instanceof ServerPlayer) {
+                return owner != null && owner.player == player && owner.present() ? owner.stack : ItemStack.EMPTY;
             }
             return terminal.locateItem(player);
         }
 
         @Override
         public <T> T locate(Player player, Class<T> hostInterface) {
+            if (player instanceof ServerPlayer) {
+                if (owner == null || owner.player != player || grid == null || owner.onlineGrid() != grid
+                        || !owner.availableWhileHidden(grid)) return null;
+                var host = owner.host();
+                return hostInterface.isInstance(host) ? hostInterface.cast(host) : null;
+            }
             var stack = locateItem(player);
             if (stack.isEmpty() || !(stack.getItem() instanceof WirelessTerminalItem item)) return null;
             var host = createHost(item, player, this, CraftingLocator::returnToMachine);

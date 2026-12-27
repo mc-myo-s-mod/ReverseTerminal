@@ -172,7 +172,7 @@ final class RTWirelessPlatform extends RTWireless {
         }
     }
 
-    private static final class Connection extends WTMenuHost {
+    private static final class Connection extends WTMenuHost implements RTCraftingHost {
         private final SlotLocation location;
         private final RTWirelessPlatform owner;
 

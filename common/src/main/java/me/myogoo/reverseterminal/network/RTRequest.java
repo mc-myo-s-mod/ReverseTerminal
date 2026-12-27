@@ -3,7 +3,7 @@ package me.myogoo.reverseterminal.network;
 import me.myogoo.reverseterminal.RTAction;
 import net.minecraft.network.FriendlyByteBuf;
 
-public record RTRequest(int menuId, long session, RTAction action, int entryId) {
+public record RTRequest(int menuId, long session, int viewId, RTAction action, int entryId) {
     private static final int SLOT_BITS = 12;
     private static final int SLOT_MASK = (1 << SLOT_BITS) - 1;
     static final int MAX_SLOT_VERSION = Integer.MAX_VALUE >>> SLOT_BITS;
@@ -24,12 +24,13 @@ public record RTRequest(int menuId, long session, RTAction action, int entryId) 
     public void encode(FriendlyByteBuf buffer) {
         buffer.writeVarInt(menuId);
         buffer.writeLong(session);
+        buffer.writeVarInt(viewId);
         buffer.writeEnum(action);
         buffer.writeVarInt(entryId);
     }
 
     public static RTRequest decode(FriendlyByteBuf buffer) {
-        return new RTRequest(buffer.readVarInt(), buffer.readLong(), buffer.readEnum(RTAction.class),
+        return new RTRequest(buffer.readVarInt(), buffer.readLong(), buffer.readVarInt(), buffer.readEnum(RTAction.class),
                 buffer.readVarInt());
     }
 }

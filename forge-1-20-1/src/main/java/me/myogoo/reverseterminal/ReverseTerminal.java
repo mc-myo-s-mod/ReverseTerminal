@@ -31,7 +31,9 @@ public final class ReverseTerminal {
         bus.addListener((PlayerContainerEvent.Close e) -> RTSessions.close(e.getEntity(), e.getContainer()));
         bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> RTSessions.logout(e.getEntity()));
         bus.addListener((TickEvent.ServerTickEvent e) -> {
-            if (e.phase == TickEvent.Phase.END) RTSessions.tick();
+            if (e.phase == TickEvent.Phase.END) {
+                RTSessions.tick(e.getServer().getAverageTickTime(), 50.0f, e::haveTime);
+            }
         });
         bus.addListener((ServerStoppedEvent e) -> RTSessions.stop());
     }

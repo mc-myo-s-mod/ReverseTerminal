@@ -19,6 +19,8 @@ import net.minecraft.world.inventory.Slot;
 
 /** AE2 serials and partially received frames are local to one grid, even on the same host menu. */
 final class RTClientSession {
+    private enum StorageState { WAITING, RECEIVING, READY }
+
     static final class Preferences {
         final RTSortSource sort = new RTSortSource();
         String lastSearch = "";
@@ -28,16 +30,22 @@ final class RTClientSession {
     final int side;
     final String panelId;
     final boolean primary;
+    final boolean initialPanel;
     final Preferences preferences;
     RTOverlay.View view;
     int cableColor;
     boolean minimized;
 
     private final boolean playerSlotDeposit;
-    private final Repo repo;
+    private Repo repo;
     private final Map<Integer, RTEntry> previews = new HashMap<>();
     private final List<GridInventoryEntry> pending = new ArrayList<>();
     private final LongOpenHashSet known = new LongOpenHashSet();
+    private int viewSequence;
+    private int requestedView;
+    private boolean craftingReturn;
+    private String search = "";
+    private StorageState storageState = StorageState.WAITING;
     private long revision;
     private RTCraftingStatus crafting = RTCraftingStatus.EMPTY;
 
@@ -48,24 +56,39 @@ final class RTClientSession {
         panelId = "reverseterminal:network/" + side;
         cableColor = opening.cableColor();
         minimized = opening.minimized();
+        initialPanel = opening.initialPanel();
+        craftingReturn = opening.kind() == RTUpdate.Kind.RESUME;
         playerSlotDeposit = opening.supportsPlayerSlotDeposit();
         this.preferences = preferences;
         this.view = view;
-        repo = new Repo(() -> 0, preferences.sort);
-        // Disable synthetic pins for items recently crafted on other networks.
-        repo.setRowSize(0);
     }
 
     RTCraftingStatus crafting() {
         return crafting;
     }
 
+    boolean consumeCraftingReturn() {
+        boolean returning = craftingReturn;
+        craftingReturn = false;
+        return returning;
+    }
+
     void accept(RTUpdate update) {
         if (update.kind() == RTUpdate.Kind.COLOR) {
             cableColor = update.cableColor();
         } else if (update.kind() == RTUpdate.Kind.CRAFTING_STATUS) {
-            crafting = RTCraftingStatus.decode(update.data());
+            if (storageState != StorageState.WAITING) crafting = RTCraftingStatus.decode(update.data());
+        } else if (update.kind() == RTUpdate.Kind.SNAPSHOT_BEGIN) {
+            if (requestedView != 0 && update.viewId() == requestedView && storageState == StorageState.WAITING) {
+                // AE2's Repo.clear() leaves the search cache keyed by serial. A new server
+                // subscription may assign the same serial to a different item.
+                repo = new Repo(() -> 0, preferences.sort);
+                repo.setRowSize(0); // Ignore pins for items crafted on another network.
+                repo.setSearchString(search);
+                storageState = StorageState.RECEIVING;
+            }
         } else if (update.kind() == RTUpdate.Kind.DELTA) {
+            if (requestedView == 0 || storageState == StorageState.WAITING) return;
             var frame = RTWire.read(Minecraft.getInstance().player.level().registryAccess(), update.data());
             for (var entry : frame.entries()) {
                 // Ignore subsequent serial-only deltas for keys skipped by either codec.
@@ -75,8 +98,10 @@ final class RTClientSession {
                 pending.add(entry);
             }
             if (frame.last()) {
-                // Repo.handleUpdate sorts the view. Do it once per sampling interval.
-                repo.handleUpdate(false, pending);
+                // A snapshot may span several ticks. Commit and sort it only after the last frame.
+                boolean initial = storageState == StorageState.RECEIVING;
+                repo.handleUpdate(initial, pending);
+                storageState = StorageState.READY;
                 pending.clear();
                 previews.clear();
                 revision++;
@@ -84,8 +109,36 @@ final class RTClientSession {
         }
     }
 
+    boolean storageReady() {
+        return storageState == StorageState.READY;
+    }
+
+    boolean setStorageVisible(boolean visible) {
+        if (visible == (requestedView != 0)) return false;
+        if (visible) {
+            viewSequence = viewSequence == Integer.MAX_VALUE ? 1 : viewSequence + 1;
+            requestedView = viewSequence;
+        } else {
+            requestedView = 0;
+            storageState = StorageState.WAITING;
+            RTInventoryClicks.cancel(token);
+            clearStorage();
+        }
+        send(RTAction.SET_VIEW, 0);
+        return true;
+    }
+
+    private void clearStorage() {
+        repo = null;
+        crafting = RTCraftingStatus.EMPTY;
+        pending.clear();
+        known.clear();
+        previews.clear();
+        revision++;
+    }
+
     void setPaused(boolean paused) {
-        if (repo.isPaused() == paused) return;
+        if (!storageReady() || repo.isPaused() == paused) return;
         repo.setPaused(paused);
         if (!paused) {
             // AE2 rebuilt the sorted view on release. Cached indices no longer identify the same keys.
@@ -95,8 +148,10 @@ final class RTClientSession {
     }
 
     void refreshView() {
-        if (repo.isPaused()) repo.setPaused(false);
-        else repo.updateView();
+        if (storageReady()) {
+            if (repo.isPaused()) repo.setPaused(false);
+            else repo.updateView();
+        }
         previews.clear();
         revision++;
     }
@@ -107,7 +162,7 @@ final class RTClientSession {
 
     void send(RTAction action, int entryId) {
         var menu = RTClientState.ownerOf(this);
-        if (menu != null) RTSortSource.send(new RTRequest(menu.containerId, token, action, entryId));
+        if (menu != null) RTSortSource.send(new RTRequest(menu.containerId, token, requestedView, action, entryId));
     }
 
     void setMinimized(boolean value) {
@@ -128,18 +183,19 @@ final class RTClientSession {
     }
 
     int filter(String search) {
-        if (!search.equals(repo.getSearchString())) {
-            repo.setSearchString(search);
+        if (!search.equals(this.search)) {
+            this.search = search;
+            if (repo != null) repo.setSearchString(search);
             refreshView();
         }
         // Ignore synthetic pins for items from other networks.
-        return repo.size() - repo.getPinnedEntries().size();
+        return storageReady() ? repo.size() - repo.getPinnedEntries().size() : 0;
     }
 
     // Only build item previews as they scroll into view. A change to one stored
     // quantity must not copy the item components of every key on a large network.
     RTEntry entry(int index) {
-        if (index < 0 || index >= repo.size()) return null;
+        if (!storageReady() || index < 0 || index >= repo.size()) return null;
         return previews.computeIfAbsent(index, position -> {
             var entry = repo.get(position);
             if (entry == null || entry.getSerial() <= 0 || entry.getWhat() == null || !entry.isMeaningful()) return null;

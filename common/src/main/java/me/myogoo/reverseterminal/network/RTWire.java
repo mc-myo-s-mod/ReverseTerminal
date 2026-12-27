@@ -2,6 +2,7 @@ package me.myogoo.reverseterminal.network;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 import org.slf4j.Logger;
@@ -10,6 +11,7 @@ import com.mojang.logging.LogUtils;
 
 import appeng.api.stacks.AEKey;
 import appeng.menu.me.common.GridInventoryEntry;
+import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.RegistryAccess;
 
@@ -21,6 +23,8 @@ import net.minecraft.core.RegistryAccess;
 public final class RTWire {
     private static final Logger LOG = LogUtils.getLogger();
     private static final int MAX_ROW = RTUpdate.MAX_BYTES - 1 - Integer.BYTES;
+    static final int PAGE_ROWS = 512;
+    static final int PAGE_BYTES = 64 * 1024;
 
     public record Frame(boolean last, boolean complete, List<GridInventoryEntry> entries) {}
 
@@ -28,19 +32,15 @@ public final class RTWire {
 
     public static boolean write(RegistryAccess registries, Iterable<GridInventoryEntry> entries,
             Consumer<byte[]> sink) {
-        var row = RTNetwork.buffer(Unpooled.buffer(128, MAX_ROW), registries);
+        var row = Unpooled.buffer(128, MAX_ROW);
         var packet = Unpooled.buffer(2048, RTUpdate.MAX_BYTES);
         boolean complete = true;
         try {
+            var encode = rowEncoder(registries, row);
             packet.writeBoolean(false); // continuation, flipped on the final chunk
             for (var entry : entries) {
-                row.clear();
                 try {
-                    row.writeVarLong(entry.getSerial());
-                    row.writeBoolean(entry.getWhat() != null);
-                    if (entry.getWhat() != null) AEKey.writeKey(row, entry.getWhat());
-                    row.writeVarLong(entry.getStoredAmount());
-                    row.writeBoolean(entry.isCraftable());
+                    encode.accept(entry);
                 } catch (RuntimeException ex) {
                     if (complete) LOG.warn("RT skipped an item that cannot be synchronized", ex);
                     complete = false;
@@ -65,7 +65,62 @@ public final class RTWire {
         }
     }
 
-    private static byte[] bytes(io.netty.buffer.ByteBuf packet) {
+    /**
+     * Encodes one page of a stable entry list and returns the next index, including rows
+     * that could not be encoded. Even an empty final page ends the snapshot.
+     */
+    public static int writePage(RegistryAccess registries, List<GridInventoryEntry> entries, int start,
+            Consumer<byte[]> sink) {
+        int size = entries.size();
+        Objects.checkFromIndexSize(start, 0, size);
+        int end = start + Math.min(PAGE_ROWS, size - start);
+        var row = Unpooled.buffer(128, MAX_ROW);
+        var packet = Unpooled.buffer(2048, RTUpdate.MAX_BYTES);
+        try {
+            var encode = rowEncoder(registries, row);
+            packet.writeBoolean(false);
+            var cursor = entries.listIterator(start);
+            int next = start;
+            boolean skipped = false;
+            for (; next < end && packet.readableBytes() < PAGE_BYTES; next++) {
+                var entry = cursor.next();
+                try {
+                    encode.accept(entry);
+                } catch (RuntimeException ex) {
+                    if (!skipped) LOG.warn("RT skipped an item that cannot be synchronized", ex);
+                    skipped = true;
+                    continue;
+                }
+                int packetBytes = packet.readableBytes();
+                // A single valid row may exceed the soft limit, but always fits the packet limit.
+                if (packetBytes > 1 && packetBytes + Integer.BYTES + row.readableBytes() > PAGE_BYTES) break;
+                packet.writeInt(row.readableBytes());
+                packet.writeBytes(row);
+            }
+            packet.setBoolean(0, next == size);
+            sink.accept(bytes(packet));
+            return next;
+        } finally {
+            packet.release();
+            row.release();
+        }
+    }
+
+    private static Consumer<GridInventoryEntry> rowEncoder(RegistryAccess registries, ByteBuf row) {
+        // The wrapper type differs between Forge and NeoForge.
+        var buffer = RTNetwork.buffer(row, registries);
+        return entry -> {
+            row.clear();
+            buffer.writeVarLong(entry.getSerial());
+            var key = entry.getWhat();
+            buffer.writeBoolean(key != null);
+            if (key != null) AEKey.writeKey(buffer, key);
+            buffer.writeVarLong(entry.getStoredAmount());
+            buffer.writeBoolean(entry.isCraftable());
+        };
+    }
+
+    private static byte[] bytes(ByteBuf packet) {
         var data = new byte[packet.readableBytes()];
         packet.readBytes(data);
         return data;

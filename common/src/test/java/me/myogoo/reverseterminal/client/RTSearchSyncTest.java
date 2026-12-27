@@ -46,4 +46,18 @@ class RTSearchSyncTest {
         sync.pull(viewer, value -> assertEquals("new", value));
         assertTrue(sync.linked());
     }
+
+    @Test
+    void deferredClearUpdatesTheFieldAndViewerWithoutEcho() {
+        var sync = new RTSearchSync();
+        var values = new ArrayList<String>();
+        sync.pull(viewer, values::add);
+        sync.apply(viewer, "", query -> {
+            values.add(query);
+            sync.publish(viewer, query + " echo");
+        });
+        sync.pull(viewer, value -> fail("The local field already received the clear"));
+        assertEquals(List.of("iron", ""), values);
+        assertEquals(List.of(""), writes);
+    }
 }

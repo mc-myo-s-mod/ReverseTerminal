@@ -3,13 +3,17 @@ package me.myogoo.reverseterminal.server;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
 
+import appeng.api.implementations.menuobjects.ItemMenuHost;
 import appeng.api.networking.IGrid;
+import appeng.api.networking.security.IActionHost;
 import appeng.api.stacks.AEKey;
+import appeng.api.storage.ITerminalHost;
 import appeng.menu.AEBaseMenu;
 import appeng.menu.ISubMenu;
 import appeng.menu.MenuOpener;
@@ -42,7 +46,12 @@ public final class RTSessions {
 
         boolean valid(ServerPlayer player) {
             try {
-                return player.isAlive() && !player.isSpectator() && target.onlineGrid() == grid;
+                if (!player.isAlive() || player.isSpectator()) return false;
+                // Forge resolves the item locator before the first submenu owns the player.
+                if (player.containerMenu instanceof ISubMenu sub && owns(player.containerMenu)) {
+                    return target.validCraftHost(sub.getHost(), grid);
+                }
+                return target.onlineGrid() == grid;
             } catch (RuntimeException e) {
                 LOG.warn("Lost access to the machine during AE2 crafting", e);
                 return false;
@@ -64,8 +73,8 @@ public final class RTSessions {
         if (hit == null) return;
         var pos = hit.getBlockPos();
         if (player.isSpectator() || !player.level().hasChunkAt(pos)) return;
-        var block = player.level().getBlockEntity(pos);
-        if (block != null && !block.isRemoved()) CLICKS.put(player, new RTMachine(block, hand, hit));
+        var machine = RTMachine.capture(player, hand, hit);
+        if (machine != null) CLICKS.put(player, machine);
     }
 
     public static void open(Player entity, AbstractContainerMenu menu) {
@@ -80,14 +89,13 @@ public final class RTSessions {
                 || menu instanceof CraftConfirmMenu || menu instanceof CraftingStatusMenu) return;
         // Only direct block use authorizes physical RT parts or a later block replay. A card
         // independently authorizes a wireless session for other server-opened containers.
-        if (click != null && (click.block().getLevel() != player.level() || click.block().isRemoved()
-                || !inBlockUse())) click = null;
+        if (click != null && (!click.matches(player, menu) || !inBlockUse())) click = null;
         if (click != null || RTWireless.enabled()) attach(player, menu, click);
     }
 
     private static void attach(ServerPlayer player, AbstractContainerMenu menu, RTMachine machine) {
         var host = new RTHostSession(player, menu, machine);
-        if (host.discover() && host.current()) ACTIVE.put(player, host);
+        if ((host.discover() || RTWireless.enabled()) && host.current()) ACTIVE.put(player, host);
     }
 
     static RTWireless craftingWireless(ServerPlayer player, long id) {
@@ -111,29 +119,56 @@ public final class RTSessions {
     private static Runnable returnAction(RTHostSession host) {
         var player = host.player;
         var machine = host.machine;
-        if (machine != null) {
+        if (host.menu instanceof MEStorageMenu storage && storage.getLocator() != null) {
+            // An item locator identifies a slot, not the terminal that occupied it.
+            // AE2 constructs a fresh menu host on lookup, so pin the actual stack.
+            var locator = storage.getLocator();
+            var type = storage.getType();
+            var level = player.level();
+            var source = storage.getHost();
+            var identity = originIdentity(source);
+            var grid = originGrid(source);
             return () -> {
-                if (!machine.validMachine(player)) return;
-                var previous = player.containerMenu;
-                boolean heldItem = !player.getItemInHand(machine.hand()).isEmpty();
-                machine.reopen(player);
-                // The open event ran while the hand was empty. Restore the held terminal before
-                // matching resume tokens, keeping this same validated machine for future returns.
-                var next = player.containerMenu;
-                if (heldItem && RTWireless.enabled() && next != previous && next != player.inventoryMenu
-                        && !(next instanceof RTUpgradeMenu) && !(next instanceof ISubMenu)) {
-                    var session = ACTIVE.get(player);
-                    if (session == null) attach(player, next, machine);
-                    else if (session.menu == next) session.discover();
-                }
+                if (player.level() != level || machine != null && !machine.validMachine(player)) return;
+                var resolved = locator.locate(player, ITerminalHost.class);
+                if (resolved == null || identity == null || originIdentity(resolved) != identity
+                        || originGrid(resolved) != grid) return;
+                if (machine == null) MenuOpener.open(type, player, locator, true);
+                else reopenMachine(player, machine);
             };
         }
-        if (host.menu instanceof MEStorageMenu storage && storage.getLocator() != null) {
-            var type = storage.getType();
-            var locator = storage.getLocator();
-            return () -> MenuOpener.open(type, player, locator, true);
-        }
+        if (machine != null) return () -> reopenMachine(player, machine);
         return null; // Arbitrary item menus cannot be safely reconstructed from a packet.
+    }
+
+    private static Object originIdentity(ITerminalHost host) {
+        if (host instanceof ItemMenuHost item) {
+            var stack = item.getItemStack();
+            return stack.isEmpty() ? null : stack;
+        }
+        return host;
+    }
+
+    private static IGrid originGrid(ITerminalHost host) {
+        if (!(host instanceof IActionHost action)) return null;
+        var node = action.getActionableNode();
+        return node == null ? null : node.getGrid();
+    }
+
+    private static void reopenMachine(ServerPlayer player, RTMachine machine) {
+        if (!machine.validMachine(player)) return;
+        var previous = player.containerMenu;
+        boolean heldItem = !player.getItemInHand(machine.hand()).isEmpty();
+        machine.reopen(player);
+        // The open event ran while the hand was empty. Restore the held terminal before
+        // matching resume tokens, keeping this same validated machine for future returns.
+        var next = player.containerMenu;
+        if (heldItem && RTWireless.enabled() && next != previous && next != player.inventoryMenu
+                && !(next instanceof RTUpgradeMenu) && !(next instanceof ISubMenu)) {
+            var session = ACTIVE.get(player);
+            if (session == null) attach(player, next, machine);
+            else if (session.menu == next) session.discover();
+        }
     }
 
     public static void returnToMachine(ServerPlayer player, ISubMenu subMenu) {
@@ -183,7 +218,7 @@ public final class RTSessions {
         }
     }
 
-    public static void tick() {
+    public static void tick(float smoothedMs, float targetMs, BooleanSupplier hasTime) {
         CLICKS.clear();
         // AE2 can invalidate and close its menu itself before the server post tick.
         // Wait for vanilla to finish closing before replaying the original block use.
@@ -204,12 +239,12 @@ public final class RTSessions {
             }
         }
         if (ACTIVE.isEmpty()) return;
-        long now = ++tick;
+        var budget = RTLoadBudget.forTick(++tick, smoothedMs, targetMs, hasTime);
         // A foreign menu may synchronously close while running its validity check.
         for (var session : List.copyOf(ACTIVE.values())) {
             if (ACTIVE.get(session.player) != session) continue;
             try {
-                if (session.tick(now)) continue;
+                if (session.tick(budget)) continue;
             } catch (RuntimeException e) {
                 LOG.warn("Closing incompatible RT overlay, leaving the host menu open", e);
             }
@@ -244,6 +279,15 @@ public final class RTSessions {
     private static void end(ServerPlayer player) {
         var session = ACTIVE.remove(player);
         if (session != null) session.close();
+    }
+
+    static long currentTick() {
+        return tick;
+    }
+
+    static void markDirty(IGrid grid) {
+        var inventory = INVENTORIES.get(grid);
+        if (inventory != null) inventory.markDirty();
     }
 
     static RTInventory subscribe(IGrid grid) {

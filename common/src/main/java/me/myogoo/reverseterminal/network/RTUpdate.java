@@ -12,13 +12,22 @@ public record RTUpdate(int menuId, long session, Kind kind, byte[] data) {
     private static final byte PRIMARY = 2;
     private static final byte MINIMIZED = 4;
     private static final byte WIRELESS = 8;
+    private static final byte INITIAL_PANEL = 16;
     public static final int FIRST_WIRELESS = 6;
     public static final int MAX_ROUTE = Byte.MAX_VALUE;
     private static final int COLOR_BYTES = 3;
     private static final int OPEN_BYTES = 2 + COLOR_BYTES;
     private static final int RESUME_BYTES = OPEN_BYTES + Long.BYTES;
 
-    public enum Kind { OPEN, RESUME, DELTA, CLOSE, CRAFTING_STATUS, COLOR, PLAYER_SLOTS }
+    public enum Kind { OPEN, RESUME, DELTA, CLOSE, CRAFTING_STATUS, COLOR, PLAYER_SLOTS, SNAPSHOT_BEGIN }
+
+    public static RTUpdate snapshotBegin(int menuId, long token, int viewId) {
+        return new RTUpdate(menuId, token, Kind.SNAPSHOT_BEGIN, ByteBuffer.allocate(Integer.BYTES).putInt(viewId).array());
+    }
+
+    public int viewId() {
+        return kind == Kind.SNAPSHOT_BEGIN && data.length == Integer.BYTES ? ByteBuffer.wrap(data).getInt() : 0;
+    }
 
     public static RTUpdate opening(int menuId, long token, Direction side, int color, boolean primary,
             boolean minimized, long previous) {
@@ -27,10 +36,15 @@ public record RTUpdate(int menuId, long session, Kind kind, byte[] data) {
 
     public static RTUpdate opening(int menuId, long token, int route, int color, boolean primary,
             boolean minimized, long previous) {
+        return opening(menuId, token, route, color, primary, minimized, previous, false);
+    }
+
+    public static RTUpdate opening(int menuId, long token, int route, int color, boolean primary,
+            boolean minimized, long previous, boolean initialPanel) {
         if (route < 0 || route > MAX_ROUTE) throw new IllegalArgumentException("Invalid terminal route");
         var info = ByteBuffer.allocate(previous == 0 ? OPEN_BYTES : RESUME_BYTES);
         info.put((byte) (FEATURE_PUT_PLAYER_SLOT | (primary ? PRIMARY : 0) | (minimized ? MINIMIZED : 0)
-                | (route >= FIRST_WIRELESS ? WIRELESS : 0)));
+                | (route >= FIRST_WIRELESS ? WIRELESS : 0) | (initialPanel ? INITIAL_PANEL : 0)));
         info.put((byte) route);
         info.put(colorData(color));
         if (previous != 0) info.putLong(previous);
@@ -64,6 +78,11 @@ public record RTUpdate(int menuId, long session, Kind kind, byte[] data) {
 
     public boolean primary() {
         return validOpening() && (data[0] & PRIMARY) != 0;
+    }
+
+    /** Reconnects and late discoveries must not reset the host screen's recipe-viewer search. */
+    public boolean initialPanel() {
+        return kind == Kind.OPEN && validOpening() && (data[0] & INITIAL_PANEL) != 0;
     }
 
     public boolean minimized() {

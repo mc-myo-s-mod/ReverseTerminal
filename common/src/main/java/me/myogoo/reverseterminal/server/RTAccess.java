@@ -18,6 +18,14 @@ abstract class RTAccess {
     abstract void openCrafting(AEKey key);
     abstract boolean ownsCraftHost(Object host);
 
+    boolean validCraftHost(Object host, IGrid grid) {
+        return ownsCraftHost(host) && onlineGrid() == grid;
+    }
+
+    boolean availableWhileHidden(IGrid grid) {
+        return true;
+    }
+
     IEnergySource energy(IGrid grid) {
         return grid.getEnergyService();
     }

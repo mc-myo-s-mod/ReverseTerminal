@@ -3,13 +3,37 @@ package me.myogoo.reverseterminal.server;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /** Only a server-observed block menu can be replayed after an AE2 crafting screen. */
-record RTMachine(BlockEntity block, InteractionHand hand, BlockHitResult hit) {
+record RTMachine(Level level, BlockEntity block, InteractionHand hand, BlockHitResult hit) {
+    static RTMachine capture(ServerPlayer player, InteractionHand hand, BlockHitResult hit) {
+        var level = player.level();
+        var pos = hit.getBlockPos();
+        var block = level.getBlockEntity(pos);
+        if (block == null) {
+            // A vanilla crafting table has a menu but no block entity. Never infer a
+            // replayable target from an arbitrary block clicked with an item in hand.
+            if (!level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)) return null;
+        } else if (block.isRemoved()) {
+            return null;
+        }
+        return new RTMachine(level, block, hand, hit);
+    }
+
+    boolean matches(ServerPlayer player, AbstractContainerMenu menu) {
+        if (player.level() != level) return false;
+        if (block != null) return !block.isRemoved() && block.getLevel() == level;
+        return menu.getClass() == CraftingMenu.class && level.getBlockState(hit.getBlockPos()).is(Blocks.CRAFTING_TABLE);
+    }
+
     /** Replay the block interaction so protection hooks and the machine's opening payload run again. */
     void reopen(ServerPlayer player) {
         var previous = player.containerMenu;
@@ -49,11 +73,11 @@ record RTMachine(BlockEntity block, InteractionHand hand, BlockHitResult hit) {
     }
 
     boolean validMachine(ServerPlayer player) {
-        var level = player.level();
-        var pos = block.getBlockPos();
-        return !player.hasDisconnected() && player.isAlive() && !player.isSpectator()
-                && block.getLevel() == level && !block.isRemoved()
-                && player.distanceToSqr(Vec3.atCenterOf(pos)) <= 64
-                && level.hasChunkAt(pos) && level.getBlockEntity(pos) == block && level.mayInteract(player, pos);
+        var pos = hit.getBlockPos();
+        if (player.hasDisconnected() || !player.isAlive() || player.isSpectator() || player.level() != level
+                || player.distanceToSqr(Vec3.atCenterOf(pos)) > 64 || !level.hasChunkAt(pos)
+                || !level.mayInteract(player, pos)) return false;
+        if (block == null) return level.getBlockState(pos).is(Blocks.CRAFTING_TABLE);
+        return block.getLevel() == level && !block.isRemoved() && level.getBlockEntity(pos) == block;
     }
 }

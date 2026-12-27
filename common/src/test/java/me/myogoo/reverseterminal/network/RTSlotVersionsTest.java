@@ -15,7 +15,7 @@ class RTSlotVersionsTest {
     @Test
     void invalidatesOnlyTheChangedPlayerSlotsEvenWhenTheItemTypeAndCountStayTheSame() {
         client.accept(server.advance(RTSlotVersions.ALL));
-        var old = new RTRequest(3, 42L, RTAction.PUT_PLAYER_SLOT, RTRequest.playerSlotSelection(53, client.get(35)));
+        var old = new RTRequest(3, 42L, 3, RTAction.PUT_PLAYER_SLOT, RTRequest.playerSlotSelection(53, client.get(35)));
         assertTrue(old.matchesPlayerSlot(server.get(35)));
         var change = server.advance((1L << 35) | 1L);
         assertEquals(12, change.length);

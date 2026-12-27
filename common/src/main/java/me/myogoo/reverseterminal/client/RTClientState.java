@@ -62,6 +62,7 @@ public final class RTClientState {
             if (session != null && !current) return;
             retire(token);
             if (session != null) {
+                RTInventoryClicks.cancel(token);
                 sessions.remove(token);
                 if (token == selected) selected = 0;
                 if (sessions.isEmpty()) {
@@ -107,7 +108,7 @@ public final class RTClientState {
         return selected == session.token;
     }
 
-    private static RTClientSession depositTarget(AbstractContainerMenu menu) {
+    static RTClientSession depositTarget(AbstractContainerMenu menu) {
         if (!owns(menu)) return null;
         // Never broadcast an inventory click. Prefer the last used expanded grid.
         RTClientSession first = null;
@@ -119,21 +120,14 @@ public final class RTClientState {
         return first;
     }
 
-    static boolean canDepositPlayerSlot(AbstractContainerMenu menu, Slot slot) {
-        var target = depositTarget(menu);
-        return target != null && target.canDepositPlayerSlots() && slotVersions.get(slot.getContainerSlot()) != 0;
+    static RTClientSession pinnedTarget(AbstractContainerMenu menu, long token) {
+        if (token == 0 || !owns(menu)) return null;
+        var session = sessions.get(token);
+        return session != null && RTOverlay.expanded(Minecraft.getInstance().screen, session) ? session : null;
     }
 
-    static boolean hasDepositTarget(AbstractContainerMenu menu) {
-        var target = depositTarget(menu);
-        return target != null && target.canDepositPlayerSlots();
-    }
-
-    static boolean depositPlayerSlot(AbstractContainerMenu menu, Slot slot) {
-        var target = depositTarget(menu);
-        if (target == null) return false;
-        int version = slotVersions.get(slot.getContainerSlot());
-        return version != 0 && target.depositPlayerSlot(slot, version);
+    static int slotVersion(Slot slot) {
+        return slotVersions.get(slot.getContainerSlot());
     }
 
     static void clear() {

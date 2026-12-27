@@ -96,13 +96,13 @@ final class RTWireTest {
     }
 
     @Test
-    void openingNativeScreensOnlySendsTheSessionAndSelection() {
+    void requestsCarryMenuSessionViewAndSelection() {
         for (var action : RTAction.values()) {
-            var request = new RTRequest(31, 42L, action, 5);
+            var request = new RTRequest(31, 42L, 3, action, 5);
             var buffer = new FriendlyByteBuf(Unpooled.buffer());
             try {
                 request.encode(buffer);
-                assertEquals(11, buffer.readableBytes());
+                assertEquals(12, buffer.readableBytes());
                 assertEquals(request, RTRequest.decode(buffer));
                 assertFalse(buffer.isReadable());
             } finally {
@@ -123,7 +123,7 @@ final class RTWireTest {
         assertEquals(10, RTAction.PUT_PLAYER_SLOT.ordinal());
         var buffer = new FriendlyByteBuf(Unpooled.buffer());
         try {
-            new RTRequest(31, 42L, RTAction.PUT_PLAYER_SLOT, selection).encode(buffer);
+            new RTRequest(31, 42L, 3, RTAction.PUT_PLAYER_SLOT, selection).encode(buffer);
             var request = RTRequest.decode(buffer);
             assertEquals(35, request.playerSlot());
             assertTrue(request.matchesPlayerSlot(version));
@@ -132,8 +132,8 @@ final class RTWireTest {
         } finally {
             buffer.release();
         }
-        assertEquals(-1, new RTRequest(31, 42L, RTAction.PUT_PLAYER_SLOT, -1).playerSlot());
-        assertEquals(-1, new RTRequest(31, 42L, RTAction.PUT_ALL, selection).playerSlot());
+        assertEquals(-1, new RTRequest(31, 42L, 3, RTAction.PUT_PLAYER_SLOT, -1).playerSlot());
+        assertEquals(-1, new RTRequest(31, 42L, 3, RTAction.PUT_ALL, selection).playerSlot());
     }
 
     @Test
@@ -144,6 +144,18 @@ final class RTWireTest {
         assertTrue(new RTUpdate(1, 42L, RTUpdate.Kind.RESUME, supported).supportsPlayerSlotDeposit());
         assertFalse(new RTUpdate(1, 42L, RTUpdate.Kind.DELTA, supported).supportsPlayerSlotDeposit());
     }
+    @Test
+    void onlyAnInitialOpenMayRequestSearchInitialization() {
+        var first = RTUpdate.opening(4, 101, 6, 0, true, false, 0, true);
+        var reconnect = RTUpdate.opening(4, 102, 6, 0, true, false, 0, false);
+        var returning = RTUpdate.opening(5, 103, 6, 0, true, false, 102, true);
+        assertTrue(first.initialPanel());
+        assertFalse(reconnect.initialPanel());
+        assertFalse(returning.initialPanel());
+        assertFalse(new RTUpdate(4, 104, RTUpdate.Kind.OPEN, new byte[]{16}).initialPanel());
+        assertEquals(first.data().length, reconnect.data().length);
+    }
+
     @Test
     void terminalAnnouncementsCarryIndependentSidesAndCraftingContinuations() {
         var first = RTUpdate.opening(7, 152, Direction.EAST, 0x31a465, true, false, 0);

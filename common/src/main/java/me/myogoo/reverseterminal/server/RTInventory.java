@@ -56,18 +56,25 @@ final class RTInventory {
         return id > 0 ? serials.getBySerial(id) : null;
     }
 
-    List<GridInventoryEntry> update(IGrid grid, long tick, boolean full) {
+    List<GridInventoryEntry> update(IGrid grid, long tick, boolean full, boolean loading) {
         if (failed) return null;
         // Every viewer in this server tick reads the same sample. A later mutation
         // in the same tick leaves the dirty flag set for the next sample.
         if (updateTick != tick) {
             updateTick = tick;
-            fullSnapshot = null;
             changes = List.of();
-            if (dirty || lastPoll <= tick - REFRESH_INTERVAL) {
+            // During a lone initial upload, keep the baseline stable. Still claim this
+            // tick so a later subscriber cannot produce changes the sender would miss.
+            boolean deferPoll = loading && !full && viewers == 1;
+            if (!deferPoll && (dirty || lastPoll <= tick - REFRESH_INTERVAL)) {
                 dirty = false;
                 try {
+                    boolean empty = rows.isEmpty();
                     changes = refresh(grid);
+                    // A cold cache already produced every row with its full key. Reuse that
+                    // immutable batch rather than building and retaining a second copy.
+                    if (empty) fullSnapshot = changes;
+                    else if (!changes.isEmpty()) fullSnapshot = null;
                     lastPoll = tick;
                 } catch (RuntimeException e) {
                     // A provider can throw after some rows changed. Drop this

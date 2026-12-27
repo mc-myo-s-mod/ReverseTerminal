@@ -27,8 +27,7 @@ final class RTContainers {
     }
 
     private static boolean fillOne(ServerPlayer player, AbstractContainerMenu menu, IGrid grid, IEnergySource energy,
-            IActionSource source,
-            AEKey key) {
+            IActionSource source, AEKey key) {
         var storage = grid.getStorageService().getInventory();
         boolean borrowed = menu.getCarried().isEmpty();
         if (borrowed) {
@@ -41,18 +40,22 @@ final class RTContainers {
         try {
             var ctx = ContainerItemStrategies.findCarriedContextForKey(key, player, menu);
             if (ctx == null) return false;
+            var original = menu.getCarried().copy();
             long moved = RTTransfer.move(key.getAmountPerUnit(),
                     (n, sim) -> StorageHelper.poweredExtraction(energy, storage, key, n, source, mode(sim)),
                     (n, sim) -> ctx.insert(key, n, mode(sim)),
-                    n -> storage.insert(key, n, Actionable.MODULATE, source));
+                    n -> storage.insert(key, n, Actionable.MODULATE, source),
+                    verify -> {
+                        var current = ContainerItemStrategies.findCarriedContextForKey(key, player, menu);
+                        var content = current == null ? null : current.getExtractableContent();
+                        if (content != null && key.equals(content.what())) return content.amount();
+                        return ItemStack.matches(original, menu.getCarried()) ? 0 : -1;
+                    });
             if (moved > 0) ctx.playFillSound(player, key);
             return moved > 0;
         } finally {
-            // Do not clear the cursor if the network no longer has room for its bucket.
-            if (borrowed && menu.getCarried().is(Items.BUCKET)
-                    && storage.insert(AEItemKey.of(Items.BUCKET), 1, Actionable.MODULATE, source) == 1) {
-                menu.setCarried(ItemStack.EMPTY);
-            }
+            // Reserve the bucket before writing. A provider can accept it and then throw.
+            if (borrowed) RTNetworkDeposit.returnUnusedBucket(player, menu, storage, source);
         }
     }
 
@@ -89,9 +92,8 @@ final class RTContainers {
         if (content == null || content.amount() <= 0) return false;
         var key = content.what();
         var storage = grid.getStorageService().getInventory();
-        long moved = RTTransfer.move(Math.min(content.amount(), key.getAmountPerUnit()),
-                (n, sim) -> ctx.extract(key, n, mode(sim)),
-                (n, sim) -> StorageHelper.poweredInsert(energy, storage, key, n, source, mode(sim)),
+        long moved = RTNetworkDeposit.move(Math.min(content.amount(), key.getAmountPerUnit()),
+                energy, storage, key, source, (n, sim) -> ctx.extract(key, n, mode(sim)),
                 n -> {
                     var emptied = ContainerItemStrategies.findCarriedContextForKey(key, player, menu);
                     return emptied == null ? 0 : emptied.insert(key, n, Actionable.MODULATE);
