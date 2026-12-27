@@ -6,27 +6,46 @@
   <img src="https://img.shields.io/badge/NeoForge-1.21.1%20%7C%2026.1.2-D65F25?style=flat-square" alt="NeoForge 1.21.1 and 26.1.2">
 </p>
 
-Interact with your AE2 ME network and request autocrafting directly from machine and container screens through a floating terminal.
+**Access your ME network from a machine or container screen.** Take ingredients from storage, put them straight into the machine and request more through AE2 autocrafting.
 
-## Getting started
+## ME Reverse Terminal
 
-Install **Reverse Terminal**, [Applied Energistics 2](https://www.curseforge.com/minecraft/mc-mods/applied-energistics-2) and [Myotus Lib](https://www.curseforge.com/minecraft/mc-mods/myotus-lib) on both the client and server. Choose builds for the same Minecraft version and loader.
+Mount the part on an ME cable so its front touches a machine or container. When you open the machine or container, your ME storage appears beside its inventory.
 
-1. Craft an **ME Reverse Terminal** with one ME Terminal, one Formation Core and one Annihilation Core. The recipe is shapeless and fits in your 2×2 crafting grid.
-2. Attach the part to a powered ME cable with **one free channel**. Place the machine or container directly against the front of the part.
-3. **Open the machine or container** as usual. The ME terminal appears beside its inventory.
+Connect several networks to the same machine to get a separate panel for each one.
 
-## What you can do
+## Reverse Terminal Card
 
-* **Find what you need.** Search the network, filter by storage type or show only craftable entries. Right-click the sort button to reverse the order.
-* **Move items.** Take a stack from the terminal and place it in a machine slot. Alt + left-click a stack in your inventory with an empty cursor to send it to ME storage.
-* **Transfer fluids.** Right-click an empty terminal slot with a filled bucket to store the fluid and keep the bucket. Left-click a stored fluid to refill it.
-* **Request autocrafting.** Middle-click a craftable item to choose a quantity and crafting CPU. Click the hammer to check running jobs.
-* **Arrange the panel.** Drag the gap beside the search field to move it or the bottom-right corner to resize it. RT remembers the layout for each menu type.
+With [AE2 Wireless Terminals (AE2WTLib)](https://www.curseforge.com/minecraft/mc-mods/applied-energistics-2-wireless-terminals), put a **Reverse Terminal Card** in an upgrade slot of a wireless terminal linked to your ME network.
 
-## Compatible blocks
+Keep the terminal in your **inventory** or a compatible **Curios slot**. Open any supported machine or container, even one without a part. There's no need to hold or open the wireless terminal.
 
-Reverse Terminal works with vanilla chests, barrels and hoppers. The table lists modded blocks tested with RT 0.4.0. Other blocks with standard container screens may work too.
+Normal wireless range and power limits apply. Collapsing the panel stops idle battery drain. If a part or an open ME terminal already shows the same network, the card skips it.
+
+## Floating Terminal
+
+* Search for items and fluids. Use the left toolbar to sort results and filter storage types.
+* Use AE2's crafting screens and return to your container with your search and scroll position intact.
+* The panel finds free space around the inventory and remembers your layout for each menu type.
+
+## Controls
+
+| Action | Control |
+| --- | --- |
+| Store items from your inventory | With an empty cursor, **Alt + left-click** a stack or **Alt + drag** across several stacks |
+| Take items from ME storage | **Left-click** for a stack, **right-click** for one item or **Shift + left-click** to move items to your inventory |
+| Empty a bucket | **Right-click** an empty ME slot with a filled bucket |
+| Fill a bucket | **Left-click** a stored fluid with an empty bucket |
+| Request autocrafting | **Middle-click** or **Ctrl + left-click** an entry marked with **+** |
+| Check crafting jobs | Click the hammer beside the search field |
+| Move or resize the panel | Drag the gap beside the search field or the bottom-right corner |
+| Reset position and size | **Middle-click** the gap beside the search field |
+
+With multiple networks open, click the destination panel before using **Alt + left-click**.
+
+## Compatibility
+
+The part works with vanilla chests, barrels and hoppers. The table shows examples tested with RT 0.4.0.
 
 | Mod | Examples | Tested on |
 | --- | --- | --- |
@@ -36,10 +55,6 @@ Reverse Terminal works with vanilla chests, barrels and hoppers. The table lists
 | [Immersive Engineering](https://www.curseforge.com/minecraft/mc-mods/immersive-engineering) | Wooden Crate and Reinforced Crate | 1.20.1, 1.21.1 |
 | [Thermal Expansion](https://www.curseforge.com/minecraft/mc-mods/thermal-expansion) | Redstone Furnace and Pulverizer | 1.20.1 |
 
-## Optional integrations
+Press **R** for recipes or **U** for uses. Search sync works with JEI on all three versions and with EMI and REI on 1.20.1 and 1.21.1. REI and PF-EMI on 26.1.2 use separate search fields.
 
-**AE2WTLib.** Combine an ME Reverse Terminal and an Advanced Card to make a **Reverse Terminal Card**. Install it in a linked wireless terminal and carry it in your inventory or a compatible Curios slot. The panel uses wireless range and power. A physical RT takes priority on the same network, and a network already open in an ME storage screen gets no duplicate wireless panel.
-
-**Recipe viewers.** Hover over an item or fluid and press **R** for recipes or **U** for uses. Two-way search works with JEI, EMI and REI on 1.20.1 and 1.21.1. On 26.1.2, JEI supports search sync. REI and PF-EMI support lookups with a separate search field.
-
-With [Applied Flux](https://www.curseforge.com/minecraft/mc-mods/applied-flux), right-click the **part** with an empty hand and insert an **Induction Card**. Set the side of the machine touching the part to accept power from the ME network.
+With [Applied Flux](https://www.curseforge.com/minecraft/mc-mods/applied-flux), insert an **Induction Card** into the part to power the adjacent machine. Set the side facing the part to accept power from the ME network.

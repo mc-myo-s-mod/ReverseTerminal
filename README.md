@@ -17,7 +17,7 @@ Open a barrel, take oak logs from your ME network, and put them straight into th
 
 ## Installation
 
-Install **Reverse Terminal**, **Applied Energistics 2** ([CurseForge](https://www.curseforge.com/minecraft/mc-mods/applied-energistics-2) · [Modrinth](https://modrinth.com/mod/ae2)) and **Myotus Lib** ([CurseForge](https://www.curseforge.com/minecraft/mc-mods/myotus-lib) · [Modrinth](https://modrinth.com/mod/myotus-lib)) on both the client and server. Use matching Minecraft, loader and RT versions. Myotus must include the Floating GUI API. Recipe viewers and machine mods are optional.
+Install **Reverse Terminal**, **Applied Energistics 2** ([CurseForge](https://www.curseforge.com/minecraft/mc-mods/applied-energistics-2) · [Modrinth](https://modrinth.com/mod/ae2)) and **Myotus Lib** ([CurseForge](https://www.curseforge.com/minecraft/mc-mods/myotus-lib) · [Modrinth](https://modrinth.com/mod/myotus-lib)) on both the client and server. Use matching Minecraft, loader and RT versions. Upgrade both ends together for RT 0.7.1, which changes the storage sync protocol. Myotus must include the Floating GUI API. Recipe viewers and machine mods are optional.
 
 ## Set up your first terminal
 
@@ -29,9 +29,9 @@ The part uses **0.5 AE/t** while idle. For a multiblock, attach the part to the 
 
 ## Use a wireless terminal
 
-With **AE2WTLib** installed, combine an ME Reverse Terminal part and an AE2 Advanced Card in any arrangement. Insert the **Reverse Terminal Card** into a linked wireless terminal's upgrade slot. Keep the terminal in your inventory or equip it in a compatible Curios slot, then open a container. The wireless panel uses the terminal's connection and battery. Removing the terminal or losing the connection closes its panel.
+With **AE2WTLib** installed, combine an ME Reverse Terminal part and an AE2 Advanced Card in any arrangement. Insert the **Reverse Terminal Card** into a linked wireless terminal's upgrade slot. Keep the terminal in your inventory or equip it in a compatible Curios slot, then open a container. Taking a linked terminal out of an already open container also activates the panel. Removing the terminal or losing the connection closes its panel.
 
-A physical RT takes priority on the same ME network. An open ME storage terminal also hides its own wireless panel. Other networks remain available. Returning from AE2 crafting works for containers that RT can reopen, including ordinary chests and barrels. Some item-based menus do not expose a safe way to reopen them.
+A physical RT takes priority on the same ME network. An open ME storage terminal also hides its own wireless panel. Other networks remain available. Going back from AE2 crafting reopens supported containers, including chests, barrels and vanilla crafting tables. Vanilla returns crafting ingredients when the table closes, so its grid reopens empty. RT will not follow a replacement terminal in the original slot. Some item-based menus do not expose a safe way to reopen them.
 
 AE2WTLib is optional for the physical part. For the card, use 15.3.3-forge on 1.20.1, 19.6.1 on 1.21.1 or 26.1.4-beta on 26.1.2, or a compatible later release. On 26.1.2, AE2WTLib 26.1.4-beta needs at least AE2 26.1.15-beta.
 
@@ -41,7 +41,15 @@ For Minecraft 26.1.2, the Maven Central build of Myotus 26.1.0 targets a screen 
 
 Attach parts from different ME networks to different faces of the same container. Each network gets one panel, even if several parts share that network. Storage, filters and crafting requests belong to the panel you use. With recipe viewer search sync enabled, the panels share the viewer’s query.
 
-Click **−** to collapse the panel into a double-arrow button tinted by its cable. Tabs stack down the left edge of the inventory. For **Alt + left-click**, click the destination panel first. If you haven't selected a panel, the first expanded one receives the stack. With all panels collapsed, RT leaves inventory clicks to the machine.
+Click **−** to collapse the panel into a double-arrow button tinted by its cable. Tabs stack down the left edge of the inventory. For **Alt + left-click**, click the destination panel first. If you haven't selected a panel, the first expanded one receives the stack. An Alt-drag stays on the network you started with. If that panel disappears or folds, the transfer stops until you release the mouse. With all panels collapsed, RT leaves inventory clicks to the machine.
+
+## When the storage list loads
+
+RT opens the container first. For each expanded panel, RT checks recent tick time and the time left in the current tick before it reads ME storage. With a 50 ms tick budget, a server averaging 15, 30 or 50 ms of work waits 3, 6 or 10 ticks respectively. After 10 ticks or 750 ms, the next available server tick can start the read even if the server is busy. A single menu starts at most one new network per tick.
+
+Once loading starts, changes in server load no longer delay that transfer. Large lists arrive in batches of up to 512 entries per tick and are sorted once the batch sequence is complete. You can type a search or deposit items while the list loads.
+
+A collapsed panel, including one collapsed for lack of space, skips storage updates. Expanding it starts a fresh load. Closing a menu discards work still in progress. RT checks the wireless link while folded without drawing idle power. An active RT crafting screen still needs a powered connection. The physical part keeps its normal idle cost.
 
 ## Using the terminal
 
@@ -56,6 +64,15 @@ Click **−** to collapse the panel into a double-arrow button tinted by its cab
 | Transfer fluid | Right-click an empty terminal slot with a filled bucket to keep the empty bucket. Left-click a stored fluid with an empty bucket to fill it. |
 | Request autocrafting | Middle-click or **Ctrl + left-click** an entry marked `+`. Choose the amount, review the plan and select a crafting CPU in AE2. |
 | Check progress | Click the hammer beside the search field. Its number counts busy crafting CPUs. |
+
+With an empty cursor, click a stored fluid to borrow a bucket from ME storage. If there is too little fluid to fill it, RT returns the bucket to the network. If the network refuses it, the empty bucket stays on the cursor.
+
+<details>
+<summary>Server log shows <code>Unconfirmed ME insertion</code></summary>
+
+A storage provider failed before reporting how much it accepted. RT returns any amount it can confirm was never sent. The log lists the player UUID, resource and maximum unconfirmed quantity. Check the destination before restoring items or fluids manually, since it may already have accepted part or all of the transfer.
+
+</details>
 
 AE2 handles crafting with your network’s patterns, ingredients and CPUs. When you return to the machine, RT restores the search and scroll position.
 
@@ -93,7 +110,7 @@ Check the direction of the part, ME power and channel availability, then close a
 
 ## Building from source
 
-These are the build inputs for [RT 0.7.0](gradle/mod.properties). The module links point to the exact dependency settings.
+These are the build inputs for [RT 0.7.1](gradle/mod.properties). The module links point to the exact dependency settings.
 
 | Minecraft | Loader | Java | AE2 | Myotus |
 | --- | --- | --- | --- | --- |
@@ -114,9 +131,11 @@ Add `-PrtWireless=true` to development runs to load AE2WTLib and Curios. For rec
 
 [Check](.github/workflows/check.yml) builds and tests all three targets on branch pushes, pull requests and manual runs. The JARs and JUnit results are available for seven days.
 
-[Publish GitHub Release](.github/workflows/publish-release.yml) runs when you publish a GitHub Release. Select a commit on the default branch and use one tag per Minecraft version, such as `v1.21.1-0.7.0`. The leading `v` is optional. The RT version must match [gradle/mod.properties](gradle/mod.properties), with an optional suffix such as `-hotfix1`. Supply release notes in the release body or the root `CHANGELOG.md`. A pre-release publishes as a beta.
+[Publish GitHub Release](.github/workflows/publish-release.yml) runs only when you publish a GitHub Release. Pushing a tag alone does not publish anything. Select a commit on the default branch and use one release per Minecraft version, for example `v1.20.1-0.7.1`, `v1.21.1-0.7.1` or `v26.1.2-0.7.1`. The release tag selects the build target and must match [gradle/mod.properties](gradle/mod.properties). The leading `v` is optional. Hotfixes can use `-hotfix` or `-hotfix1`.
 
-The workflow attaches the selected JAR to GitHub. To publish that same file elsewhere, configure the corresponding RT project ID and token in **Settings → Secrets and variables → Actions**. Leave an ID unset to skip that platform.
+The workflow attaches the tested JAR to the published release. Pre-releases publish as betas on configured platforms. For notes it uses the release body, then `docs/releases/<minecraft>-<mod_version>.md`, [`docs/releases/<mod_version>.md`](docs/releases/0.7.1.md) or `CHANGELOG.md`. Provide at least one of these.
+
+To publish the same JAR on Modrinth or CurseForge, configure the corresponding RT project ID and token in **Settings → Secrets and variables → Actions**. Leave an ID unset to skip that platform. If only platform publishing failed, rerun the failed job.
 
 | Platform | Repository variable | Secret |
 |---|---|---|
