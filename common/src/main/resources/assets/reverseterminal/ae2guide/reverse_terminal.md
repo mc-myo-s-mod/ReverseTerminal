@@ -7,6 +7,7 @@ categories:
   - reverseterminal
 item_ids:
   - reverseterminal:reverse_terminal
+  - reverseterminal:reverse_terminal_card
 ---
 
 # ME Reverse Terminal
@@ -14,6 +15,27 @@ item_ids:
 <ItemImage id="reverseterminal:reverse_terminal" scale={3} />
 
 Attach the terminal to the side of an ME cable facing a chest or machine. Place the chest or machine directly against the terminal. Once the cable has power and a free channel, open the chest or machine to see ME storage beside it.
+
+## Reverse Terminal Card
+
+<ItemImage id="reverseterminal:reverse_terminal_card" scale={2} />
+
+With AE2 Wireless Terminals (AE2WTLib), you can use the floating panel without attaching a part to each machine. Craft a **Reverse Terminal Card** by combining an ME Reverse Terminal with an Advanced Card.
+
+1. Insert the card into an upgrade slot of a charged wireless terminal linked to your ME network.
+2. Keep the terminal in your inventory or equip it in a compatible Curios slot.
+3. Open a supported machine or container. The panel appears automatically. You can leave the wireless terminal in its slot.
+
+The terminal's range and power limits apply. Collapse the panel to stop its idle battery drain. If a part connects to the same network, its panel takes priority. The card also skips the network you are already viewing in an ME terminal.
+
+## Induction Card
+
+With **Applied Flux**, the ME Reverse Terminal part can supply the machine in front of it with FE stored on the ME network.
+
+1. Right-click the **part** with an empty hand and place one **Induction Card** in its upgrade slot. If the machine would cover the part, install the card first.
+2. Set the side of the machine touching the part to accept energy.
+
+The part supplies power while it is online, even with the screen closed. Make sure the network has FE in storage. The AE power that runs the network does not supply the machine.
 
 ## Connect more than one network
 
@@ -38,7 +60,7 @@ Use the top button on the left to change the sort order. Right-click it to rever
 
 With an empty cursor, **middle-click** a craftable item to request more. If the item is out of stock, you can also **left-click** it.
 
-To request crafts with a left-click even when items are in stock, use the second button on the left toolbar to switch to **Craftable**. A **+** replaces the stack count in this view.
+To request crafts with a left-click even when items are in stock, use the second button on the left toolbar to switch to **Craftable**. A plus sign (+) replaces the stack count in this view.
 
 Enter the quantity, review the ingredients and select a crafting CPU. Click the hammer beside the search field to view running jobs. Its number shows how many crafting CPUs are busy.
 
