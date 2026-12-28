@@ -21,7 +21,7 @@ Install **Reverse Terminal**, **Applied Energistics 2** ([CurseForge](https://ww
 
 ## Set up your first terminal
 
-1. Craft an **ME Reverse Terminal** with one ME Terminal, one Formation Core and one Annihilation Core. The recipe is shapeless and fits in your 2×2 crafting grid.
+1. Craft an **ME Reverse Terminal** with one ME Terminal, one Formation Core, one Annihilation Core and one Charged Ender Pearl. The recipe is shapeless and fits in your 2×2 crafting grid.
 2. Attach the part to a powered ME cable with **one free channel**. The arrow and border on the front take on the cable color. Place the machine or container directly against that face.
 3. **Open the machine or container** as usual. The ME terminal appears beside its inventory.
 

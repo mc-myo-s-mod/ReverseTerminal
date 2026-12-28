@@ -4,7 +4,8 @@
   "ingredients": [
     "ae2:terminal",
     "ae2:annihilation_core",
-    "ae2:formation_core"
+    "ae2:formation_core",
+    "myotus:charged_ender_pearl"
   ],
   "result": {
     "id": "reverseterminal:reverse_terminal",
