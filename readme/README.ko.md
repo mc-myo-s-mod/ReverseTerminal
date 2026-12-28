@@ -4,13 +4,15 @@ ME 케이블에 부착하는 AE2 파트입니다. 파트 앞에 있는 기계나
 
 ## 설치
 
-서버와 클라이언트 양쪽에 같은 Minecraft 버전용 RT, Applied Energistics 2, Myotus를 설치하세요. RT 0.7.1부터 저장소 동기화 규격이 바뀌어 서버와 클라이언트를 함께 업데이트해야 합니다. Myotus는 Floating GUI API가 포함된 빌드여야 합니다. AE2가 요구하는 GuideME 등은 해당 버전에 맞춰 함께 설치합니다. JEI, EMI, REI와 기계 모드는 선택 사항입니다.
+서버와 클라이언트 양쪽에 같은 Minecraft 버전용 RT, Applied Energistics 2, Myotus를 설치하세요. 저장소 동기화 규격이 다른 이전 버전에서 업그레이드할 때는 서버와 클라이언트를 함께 업데이트하세요. Myotus는 Floating GUI API가 포함된 빌드여야 합니다. AE2가 요구하는 GuideME 등은 해당 버전에 맞춰 함께 설치합니다. JEI, EMI, REI와 기계 모드는 선택 사항입니다.
 
-| Minecraft | 로더 | Java | AE2 의존성 범위 | Myotus 빌드 | Gradle 모듈 |
-|---|---|---|---|---|---|
-| 1.20.1 | Forge 47.4.10 이상, 48 미만 | 17 | 15.4.10 이상, 16 미만 | 15.2.0 | `forge-1-20-1` |
-| 1.21.1 | NeoForge 21.1.219 이상, 21.2 미만 | 21 | 19.2.17 이상, 20 미만 | 19.2.0 | `neoforge-1-21-1` |
-| 26.1.2 | NeoForge 26.1.2.97 이상, 26.2 미만 | 25 | 26.1.10-beta 이상, 27 미만 | 26.1.0 | `neoforge-26-1-2` |
+RT는 AE2와 주 버전 번호를 맞춥니다. 각 Minecraft 모듈의 `gradle.properties`에서 `mod_version`을 관리하므로 부 버전과 패치 번호는 모듈별로 올릴 수 있습니다.
+
+| Minecraft | RT | 로더 | Java | AE2 의존성 범위 | Myotus 빌드 | Gradle 모듈 |
+|---|---|---|---|---|---|---|
+| 1.20.1 | `15.0.0` | Forge 47.4.10 이상, 48 미만 | 17 | 15.4.10 이상, 16 미만 | 15.2.0 | `forge-1-20-1` |
+| 1.21.1 | `19.0.0` | NeoForge 21.1.219 이상, 21.2 미만 | 21 | 19.2.17 이상, 20 미만 | 19.2.0 | `neoforge-1-21-1` |
+| 26.1.2 | `26.0.0` | NeoForge 26.1.2.97 이상, 26.2 미만 | 25 | 26.1.10-beta 이상, 27 미만 | 26.1.0 | `neoforge-26-1-2` |
 
 위 범위는 로더에 선언한 의존성입니다. 각 범위 안의 모든 릴리스를 시험한 것은 아닙니다.
 
@@ -195,9 +197,9 @@ gradlew.bat :neoforge-26-1-2:runServer --console=plain
 
 [Check](../.github/workflows/check.yml)는 브랜치 푸시, 풀 리퀘스트, 수동 실행 시 세 버전을 병렬로 빌드하고 테스트합니다. 버전별 JAR과 JUnit 결과는 7일간 보관합니다.
 
-[Publish GitHub Release](../.github/workflows/publish-release.yml)는 **GitHub Release를 게시할 때만** 실행됩니다. 태그만 푸시하면 배포되지 않습니다. 기본 브랜치에 포함된 커밋을 선택하고 Minecraft 버전별로 릴리스를 게시하세요. 릴리스 태그는 `v1.20.1-0.7.1`, `v1.21.1-0.7.1`, `v26.1.2-0.7.1`처럼 빌드 대상을 지정합니다. RT 버전은 [gradle/mod.properties](../gradle/mod.properties)와 맞추세요. 앞의 `v`는 생략할 수 있고, 핫픽스는 `-hotfix`와 `-hotfix1` 같은 형식을 지원합니다.
+[Publish GitHub Release](../.github/workflows/publish-release.yml)는 **GitHub Release를 게시할 때만** 실행됩니다. 태그만 푸시하면 배포되지 않습니다. 기본 브랜치에 포함된 커밋을 선택하고 Minecraft 버전별로 릴리스를 게시하세요. 릴리스 태그는 `v1.20.1-15.0.0`, `v1.21.1-19.0.0`, `v26.1.2-26.0.0`처럼 빌드 대상을 지정합니다. 태그의 RT 버전은 해당 모듈의 `gradle.properties`에 있는 `mod_version`과 맞추세요. 앞의 `v`는 생략할 수 있고, 핫픽스는 `-hotfix`와 `-hotfix1` 같은 형식을 지원합니다.
 
-워크플로는 검증한 JAR을 게시된 릴리스에 첨부합니다. 사전 릴리스는 설정된 외부 플랫폼에 베타로 게시합니다. 변경 내역은 릴리스 본문, `docs/releases/<Minecraft 버전>-<RT 버전>.md`, [`docs/releases/<RT 버전>.md`](../docs/releases/0.7.1.md), `CHANGELOG.md` 순으로 찾습니다. 이 중 한 곳에 변경 내역을 작성하세요.
+워크플로는 검증한 JAR을 게시된 릴리스에 첨부합니다. 사전 릴리스는 설정된 외부 플랫폼에 베타로 게시합니다. 변경 내역은 릴리스 본문, [`docs/releases/<Minecraft 버전>-<RT 버전>.md`](../docs/releases), `docs/releases/<RT 버전>.md`, `CHANGELOG.md` 순으로 찾습니다. 이 중 한 곳에 변경 내역을 작성하세요.
 
 같은 파일을 외부에도 게시하려면 **Settings → Secrets and variables → Actions**에서 RT 전용 프로젝트 ID와 토큰을 등록하세요. ID를 지정하지 않은 플랫폼은 건너뜁니다. 외부 게시 단계에서만 실패했다면 실패한 작업을 다시 실행하세요.
 

@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 
 def properties(path):
-    # RT uses simple key=value lines in its shared and per-module properties.
+    # Each module uses simple key=value lines in gradle.properties.
     return dict(line.strip().split("=", 1) for line in path.read_text(encoding="utf-8").splitlines()
                 if "=" in line and not line.lstrip().startswith(("#", "!")))
 
@@ -20,28 +20,32 @@ def select(module, tag):
     if bool(module) == bool(tag):
         raise ValueError("Specify exactly one CI module or release tag")
 
-    base = properties(Path("gradle/mod.properties"))["mod_version"]
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?", base):
-        raise ValueError("Invalid mod_version in gradle/mod.properties")
-
     for target in ("forge-1-20-1", "neoforge-1-21-1", "neoforge-26-1-2"):
+        if module and module != target:
+            continue
         loader = target.split("-")[0]
-        props = properties(Path(target) / "gradle.properties")
+        path = Path(target) / "gradle.properties"
+        props = properties(path)
         mc = props["minecraft_version"]
+        if tag and not tag.removeprefix("v").startswith(f"{mc}-"):
+            continue
+        base = props["mod_version"]
+        if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?", base):
+            raise ValueError(f"Invalid mod_version in {path}")
+        if base.split(".")[0] != props["ae2_version"].split(".")[0]:
+            raise ValueError(f"RT and AE2 major versions must match in {path}")
         version = base
         if tag:
             match = re.fullmatch(r"v?" + re.escape(f"{mc}-{base}") + r"(-hotfix[0-9]*)?", tag)
             if not match:
-                continue
+                raise ValueError(f"Expected [v]{mc}-{base}[-hotfixN] for {target}")
             version += match[1] or ""
             if "SNAPSHOT" in base.upper() or "SNAPSHOT" in props["myotus_version"].upper():
                 raise ValueError("RT and Myotus must both use published versions for a release")
-        elif module != target:
-            continue
 
         return dict(module=target, minecraft=mc, loader=loader, java=props["java_version"],
                     mod_version=version, version=f"{mc}-{version}", jar=f"ReverseTerminal-{mc}-{version}.jar")
-    raise ValueError(f"Unknown module or tag. Expected [v]<minecraft>-{base}[-hotfixN]")
+    raise ValueError("Unknown module or Minecraft version in release tag")
 
 
 def release_notes(target, event):

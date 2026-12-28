@@ -17,7 +17,7 @@ Open a barrel, take oak logs from your ME network, and put them straight into th
 
 ## Installation
 
-Install **Reverse Terminal**, **Applied Energistics 2** ([CurseForge](https://www.curseforge.com/minecraft/mc-mods/applied-energistics-2) · [Modrinth](https://modrinth.com/mod/ae2)) and **Myotus Lib** ([CurseForge](https://www.curseforge.com/minecraft/mc-mods/myotus-lib) · [Modrinth](https://modrinth.com/mod/myotus-lib)) on both the client and server. Use matching Minecraft, loader and RT versions. Upgrade both ends together for RT 0.7.1, which changes the storage sync protocol. Myotus must include the Floating GUI API. Recipe viewers and machine mods are optional.
+Install **Reverse Terminal**, **Applied Energistics 2** ([CurseForge](https://www.curseforge.com/minecraft/mc-mods/applied-energistics-2) · [Modrinth](https://modrinth.com/mod/ae2)) and **Myotus Lib** ([CurseForge](https://www.curseforge.com/minecraft/mc-mods/myotus-lib) · [Modrinth](https://modrinth.com/mod/myotus-lib)) on both the client and server. Use matching Minecraft, loader and RT versions. When upgrading from a build that uses an older storage sync protocol, update both ends together. Myotus must include the Floating GUI API. Recipe viewers and machine mods are optional.
 
 ## Set up your first terminal
 
@@ -112,13 +112,13 @@ Check the direction of the part, ME power and channel availability, then close a
 
 ## Building from source
 
-These are the build inputs for [RT 0.7.1](gradle/mod.properties). The module links point to the exact dependency settings.
+RT follows the major version of AE2. Each Minecraft module sets its own `mod_version` in `gradle.properties` and can receive minor and patch releases independently.
 
-| Minecraft | Loader | Java | AE2 | Myotus |
-| --- | --- | --- | --- | --- |
-| [1.20.1](forge-1-20-1/gradle.properties) | Forge 47.4.17 | 17 | 15.4.10 | `15.2.0` |
-| [1.21.1](neoforge-1-21-1/gradle.properties) | NeoForge 21.1.219 | 21 | 19.2.17 | `19.2.0` |
-| [26.1.2](neoforge-26-1-2/gradle.properties) | NeoForge 26.1.2.100 | 25 | 26.1.15-beta | `26.1.0` |
+| Minecraft | RT | Loader | Java | AE2 | Myotus |
+| --- | --- | --- | --- | --- | --- |
+| [1.20.1](forge-1-20-1/gradle.properties) | `15.0.0` | Forge 47.4.17 | 17 | 15.4.10 | `15.2.0` |
+| [1.21.1](neoforge-1-21-1/gradle.properties) | `19.0.0` | NeoForge 21.1.219 | 21 | 19.2.17 | `19.2.0` |
+| [26.1.2](neoforge-26-1-2/gradle.properties) | `26.0.0` | NeoForge 26.1.2.100 | 25 | 26.1.15-beta | `26.1.0` |
 
 Run the root wrapper with JDK 21 and make Java 17, 21 and 25 available as toolchains. Myotus is available from Maven Central. The root build forwards 26.1.2 tasks to that module’s Gradle 9 wrapper.
 
@@ -133,9 +133,9 @@ Add `-PrtWireless=true` to development runs to load AE2WTLib and Curios. For rec
 
 [Check](.github/workflows/check.yml) builds and tests all three targets on branch pushes, pull requests and manual runs. The JARs and JUnit results are available for seven days.
 
-[Publish GitHub Release](.github/workflows/publish-release.yml) runs only when you publish a GitHub Release. Pushing a tag alone does not publish anything. Select a commit on the default branch and use one release per Minecraft version, for example `v1.20.1-0.7.1`, `v1.21.1-0.7.1` or `v26.1.2-0.7.1`. The release tag selects the build target and must match [gradle/mod.properties](gradle/mod.properties). The leading `v` is optional. Hotfixes can use `-hotfix` or `-hotfix1`.
+[Publish GitHub Release](.github/workflows/publish-release.yml) runs only when you publish a GitHub Release. Pushing a tag alone does not publish anything. Select a commit on the default branch and use one release per Minecraft version, for example `v1.20.1-15.0.0`, `v1.21.1-19.0.0` or `v26.1.2-26.0.0`. The release tag must match the Minecraft version and `mod_version` in the selected module’s `gradle.properties`. The leading `v` is optional. Hotfixes can use `-hotfix` or `-hotfix1`.
 
-The workflow attaches the tested JAR to the published release. Pre-releases publish as betas on configured platforms. For notes it uses the release body, then `docs/releases/<minecraft>-<mod_version>.md`, [`docs/releases/<mod_version>.md`](docs/releases/0.7.1.md) or `CHANGELOG.md`. Provide at least one of these.
+The workflow attaches the tested JAR to the published release. Pre-releases publish as betas on configured platforms. For notes it uses the release body, then [`docs/releases/<minecraft>-<mod_version>.md`](docs/releases), `docs/releases/<mod_version>.md` or `CHANGELOG.md`. Provide at least one of these.
 
 To publish the same JAR on Modrinth or CurseForge, configure the corresponding RT project ID and token in **Settings → Secrets and variables → Actions**. Leave an ID unset to skip that platform. If only platform publishing failed, rerun the failed job.
 
