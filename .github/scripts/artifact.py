@@ -48,7 +48,7 @@ def select(module, tag):
     raise ValueError("Unknown module or Minecraft version in release tag")
 
 
-def release_notes(target, event):
+def release_notes(event):
     release = event.get("release")
     if event.get("action") != "published" or not release:
         raise ValueError("Publishing requires a published GitHub Release")
@@ -56,13 +56,11 @@ def release_notes(target, event):
     if body:
         return body
 
-    # Minecraft-specific notes can override the shared RT changelog.
-    for path in (Path("docs/releases") / f"{target['version']}.md",
-                 Path("docs/releases") / f"{target['mod_version']}.md", Path("CHANGELOG.md")):
-        if path.is_file():
-            notes = path.read_text(encoding="utf-8").strip()
-            if notes:
-                return notes
+    changelog = Path("CHANGELOG.md")
+    if changelog.is_file():
+        notes = changelog.read_text(encoding="utf-8").strip()
+        if notes:
+            return notes
     raise ValueError("Provide a GitHub Release description or a non-empty changelog")
 
 
@@ -99,7 +97,7 @@ def stage(target, tag):
     dist.mkdir(exist_ok=True)
     if tag:
         event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
-        notes = release_notes(target, event)
+        notes = release_notes(event)
         (dist / "release-notes.md").write_text(notes + "\n", encoding="utf-8")
     shutil.copyfile(jar, dist / jar.name)
 

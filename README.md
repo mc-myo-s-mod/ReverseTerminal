@@ -135,7 +135,7 @@ Add `-PrtWireless=true` to development runs to load AE2WTLib and Curios. For rec
 
 [Publish GitHub Release](.github/workflows/publish-release.yml) runs only when you publish a GitHub Release. Pushing a tag alone does not publish anything. Select a commit on the default branch and use one release per Minecraft version, for example `v1.20.1-15.0.0`, `v1.21.1-19.0.0` or `v26.1.2-26.0.0`. The release tag must match the Minecraft version and `mod_version` in the selected module’s `gradle.properties`. The leading `v` is optional. Hotfixes can use `-hotfix` or `-hotfix1`.
 
-The workflow attaches the tested JAR to the published release. Pre-releases publish as betas on configured platforms. For notes it uses the release body, then [`docs/releases/<minecraft>-<mod_version>.md`](docs/releases), `docs/releases/<mod_version>.md` or `CHANGELOG.md`. Provide at least one of these.
+The workflow attaches the tested JAR to the published release. Pre-releases publish as betas on configured platforms. Write the release notes in the GitHub Release body or provide a non-empty `CHANGELOG.md` at the repository root.
 
 To publish the same JAR on Modrinth or CurseForge, configure the corresponding RT project ID and token in **Settings → Secrets and variables → Actions**. Leave an ID unset to skip that platform. If only platform publishing failed, rerun the failed job.
 

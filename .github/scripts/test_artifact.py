@@ -72,27 +72,21 @@ class ReleaseTest(unittest.TestCase):
             artifact.select("", "v1.21.1-19.0.0")
 
     def test_only_published_releases_can_stage_notes(self):
-        target = artifact.select("", "v1.20.1-15.0.0")
         Path("CHANGELOG.md").write_text("available")
         for event in ({"ref": "refs/tags/v1.20.1-15.0.0", "created": True},
                       {"action": "created", "release": {"body": "draft"}},
                       {"action": "edited", "release": {"body": "edit"}}):
             with self.subTest(event=event), self.assertRaises(ValueError):
-                artifact.release_notes(target, event)
+                artifact.release_notes(event)
 
     def test_release_notes_precedence(self):
-        target = artifact.select("", "v1.20.1-15.0.0")
         published = {"action": "published", "release": {"body": None}}
         with self.assertRaises(ValueError):
-            artifact.release_notes(target, published)
+            artifact.release_notes(published)
+        Path("CHANGELOG.md").write_text("  ")
+        with self.assertRaises(ValueError):
+            artifact.release_notes(published)
         Path("CHANGELOG.md").write_text("fallback")
-        directory = Path("docs/releases")
-        directory.mkdir(parents=True)
-        (directory / "15.0.0.md").write_text("  ")
-        self.assertEqual(artifact.release_notes(target, published), "fallback")
-        (directory / "15.0.0.md").write_text("shared")
-        self.assertEqual(artifact.release_notes(target, published), "shared")
-        (directory / "1.20.1-15.0.0.md").write_text("Forge")
-        self.assertEqual(artifact.release_notes(target, published), "Forge")
+        self.assertEqual(artifact.release_notes(published), "fallback")
         published["release"]["body"] = "manual"
-        self.assertEqual(artifact.release_notes(target, published), "manual")
+        self.assertEqual(artifact.release_notes(published), "manual")

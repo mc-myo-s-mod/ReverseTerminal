@@ -199,7 +199,7 @@ gradlew.bat :neoforge-26-1-2:runServer --console=plain
 
 [Publish GitHub Release](../.github/workflows/publish-release.yml)는 **GitHub Release를 게시할 때만** 실행됩니다. 태그만 푸시하면 배포되지 않습니다. 기본 브랜치에 포함된 커밋을 선택하고 Minecraft 버전별로 릴리스를 게시하세요. 릴리스 태그는 `v1.20.1-15.0.0`, `v1.21.1-19.0.0`, `v26.1.2-26.0.0`처럼 빌드 대상을 지정합니다. 태그의 RT 버전은 해당 모듈의 `gradle.properties`에 있는 `mod_version`과 맞추세요. 앞의 `v`는 생략할 수 있고, 핫픽스는 `-hotfix`와 `-hotfix1` 같은 형식을 지원합니다.
 
-워크플로는 검증한 JAR을 게시된 릴리스에 첨부합니다. 사전 릴리스는 설정된 외부 플랫폼에 베타로 게시합니다. 변경 내역은 릴리스 본문, [`docs/releases/<Minecraft 버전>-<RT 버전>.md`](../docs/releases), `docs/releases/<RT 버전>.md`, `CHANGELOG.md` 순으로 찾습니다. 이 중 한 곳에 변경 내역을 작성하세요.
+워크플로는 검증한 JAR을 게시된 릴리스에 첨부합니다. 사전 릴리스는 설정된 외부 플랫폼에 베타로 게시합니다. 변경 내역은 GitHub Release 본문에 작성하세요. 본문이 비어 있으면 저장소 루트의 `CHANGELOG.md`를 사용합니다.
 
 같은 파일을 외부에도 게시하려면 **Settings → Secrets and variables → Actions**에서 RT 전용 프로젝트 ID와 토큰을 등록하세요. ID를 지정하지 않은 플랫폼은 건너뜁니다. 외부 게시 단계에서만 실패했다면 실패한 작업을 다시 실행하세요.
 
