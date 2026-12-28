@@ -11,7 +11,7 @@ class RTPanelConfigTest {
     void defaultLimitsMatchTheTerminalVersion() {
         var config = RTPanelConfig.DEFAULT;
         assertTrue(config.resizable());
-        assertEquals(RTOverlayGraphics.SHOW_MOVE_DOTS ? 3 : 4, config.minColumns());
+        assertEquals(RTPanelMetrics.MIN_COLUMNS, config.minColumns());
         assertEquals(3, config.minRows());
         assertEquals(9, config.maxColumns());
         assertEquals(8, config.maxRows());

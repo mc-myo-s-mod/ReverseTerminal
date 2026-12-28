@@ -110,7 +110,7 @@ final class RTPanelLayoutTest {
     @Test
     void craftingTabAndMinimizeButtonStayInsideInteractiveBounds() {
         var space = context(650, 340, new PanelRect(232, 80, 176, 166));
-        for (int columns : List.of(RTPanelConfig.MIN_COLUMNS, 5, 9)) {
+        for (int columns = RTPanelConfig.MIN_COLUMNS; columns <= 9; columns++) {
             var bounds = RTPanelLayout.grid(RTPanelConfig.DEFAULT, new RTPanelSizes.Size(columns, 3))
                     .place(space).orElseThrow();
             var panel = Placement.in(bounds);
@@ -132,11 +132,12 @@ final class RTPanelLayoutTest {
             assertEquals(field.y(), minimize.y());
             assertEquals(field.bottom(), minimize.bottom());
             assertEquals(24, tab.width());
-            assertEquals(RTOverlayGraphics.SHOW_MOVE_DOTS ? 1 : 3, field.x() - tab.right());
+            assertEquals(3, field.x() - tab.right());
+            assertEquals(12, minimize.width());
+            assertEquals(minimize.width(), minimize.height());
+            assertEquals(columns <= 4 ? 6 : 8, panel.moveGrip().width());
             assertFalse(tab.contains(tab.x() + 10, panel.body().y() - 1));
-            int expectedMinimizeMargin = (RTOverlayGraphics.SHOW_MOVE_DOTS ? 6 : 5)
-                    + RTClientPlatform.CONTENT_RIGHT_MARGIN + RTClientPlatform.MINIMIZE_RIGHT_MARGIN;
-            assertEquals(expectedMinimizeMargin, panel.body().right() - minimize.right());
+            assertEquals(5, panel.body().right() - minimize.right());
         }
     }
 

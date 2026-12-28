@@ -43,20 +43,17 @@ final class RTTerminalStyle {
     }
 
     void minimize(RTOverlayGraphics graphics, PanelRect b, int x, int y) {
-        boolean pixelIcon = !RTOverlayGraphics.SHOW_MOVE_DOTS;
         button.setX(b.x());
         button.setY(b.y());
         button.setWidth(b.width());
         button.setHeight(b.height());
-        button.setMessage(pixelIcon ? Component.empty() : Component.literal("−"));
         graphics.drawButton(button, x, y);
-        if (pixelIcon) {
-            // Keep the minus centred even with custom fonts and GUI scales.
-            int left = b.x() + (b.width() - 6) / 2;
-            int top = b.y() + (b.height() - 2) / 2;
-            graphics.fill(new PanelRect(left + 1, top + 1, 6, 2), text);
-            graphics.fill(new PanelRect(left, top, 6, 2), 0xffffffff);
-        }
+
+        // Keep the minus centred even with custom fonts and GUI scales.
+        int left = b.x() + (b.width() - 6) / 2;
+        int top = b.y() + (b.height() - 2) / 2;
+        graphics.fill(new PanelRect(left + 1, top + 1, 6, 2), text);
+        graphics.fill(new PanelRect(left, top, 6, 2), 0xffffffff);
     }
 
     void grid(RTOverlayGraphics graphics, Placement panel) {

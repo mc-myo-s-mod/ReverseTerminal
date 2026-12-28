@@ -471,12 +471,6 @@ public abstract class RTOverlay extends FloatingPanel {
         graphics.drawButton(statusButton, x, y);
         graphics.statusContents(button, status.busy());
         graphics.field(search, x, y, partialTick);
-        if (RTOverlayGraphics.SHOW_MOVE_DOTS) {
-            var grip = placement.moveGrip();
-            for (int i = 0; i < 3; ++i) {
-                graphics.fill(new PanelRect(grip.x() + grip.width() / 2 - 1, grip.y() + 5 + i * 3, 2, 1), style.text);
-            }
-        }
     }
 
     private void drawStorage(RTOverlayGraphics graphics, int x, int y) {

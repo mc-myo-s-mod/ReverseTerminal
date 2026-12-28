@@ -68,24 +68,20 @@ final class RTPanelLayout {
         }
 
         PanelRect searchField() {
-            int left = Math.max(body.x() + (columns == RTPanelConfig.MIN_COLUMNS ? 22 : 24),
-                    craftingTab().right() + (RTOverlayGraphics.SHOW_MOVE_DOTS ? 1 : 3));
+            int left = craftingTab().right() + 3;
             int width = Math.min(128, moveGrip().x() - left);
             return new PanelRect(left, body.y() + SEARCH_TOP, width, SEARCH_HEIGHT);
         }
 
         PanelRect moveGrip() {
-            int width = columns == RTPanelConfig.MIN_COLUMNS ? 6 : 8;
+            int width = columns <= 4 ? 6 : 8;
             return new PanelRect(minimizeButton().x() - width, body.y() + 1, width, 19);
         }
 
         PanelRect minimizeButton() {
-            int width = RTOverlayGraphics.SHOW_MOVE_DOTS && columns > RTPanelConfig.MIN_COLUMNS
-                    ? 14 : SEARCH_HEIGHT;
-            int rightMargin = (RTOverlayGraphics.SHOW_MOVE_DOTS ? 4 : 3) + 2
-                    + RTClientPlatform.CONTENT_RIGHT_MARGIN + RTClientPlatform.MINIMIZE_RIGHT_MARGIN;
-            return new PanelRect(body.right() - width - rightMargin, body.y() + SEARCH_TOP,
-                    width, SEARCH_HEIGHT);
+            int rightMargin = 5 + RTClientPlatform.CONTENT_RIGHT_MARGIN + RTClientPlatform.MINIMIZE_RIGHT_MARGIN;
+            return new PanelRect(body.right() - SEARCH_HEIGHT - rightMargin, body.y() + SEARCH_TOP,
+                    SEARCH_HEIGHT, SEARCH_HEIGHT);
         }
 
         PanelRect cell(int index) {

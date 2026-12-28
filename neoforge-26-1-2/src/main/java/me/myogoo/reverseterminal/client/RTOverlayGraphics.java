@@ -24,8 +24,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 final class RTOverlayGraphics extends RTPanelTooltip {
-    static final boolean SHOW_MOVE_DOTS = true;
-
     private final GuiGraphicsExtractor gui;
 
     RTOverlayGraphics(GuiGraphicsExtractor gui) {

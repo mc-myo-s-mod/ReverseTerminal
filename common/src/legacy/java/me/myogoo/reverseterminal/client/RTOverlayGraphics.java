@@ -21,7 +21,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 final class RTOverlayGraphics extends RTPanelTooltip {
-    static final boolean SHOW_MOVE_DOTS = false;
     // Stay above GuiGraphics.renderItem (~150 ± 16) while staying inside Myotus's 200-unit panel layer stride.
     private static final int ITEM_OVERLAY_Z = 185;
 
