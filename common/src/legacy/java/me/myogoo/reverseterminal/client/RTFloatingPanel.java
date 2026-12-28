@@ -37,11 +37,6 @@ final class RTFloatingPanel extends RTOverlay {
     }
 
     @Override
-    boolean controlDown() {
-        return Screen.hasControlDown();
-    }
-
-    @Override
     void pressKey(EditBox field, int key, int scan, int modifiers) {
         field.keyPressed(key, scan, modifiers);
     }

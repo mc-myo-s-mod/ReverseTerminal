@@ -2,7 +2,9 @@ package me.myogoo.reverseterminal.client;
 
 import java.lang.ref.WeakReference;
 
+import appeng.api.config.ViewItems;
 import me.myogoo.myotus.api.client.FloatingPanels;
+import me.myogoo.reverseterminal.RTEntry;
 import me.myogoo.reverseterminal.RTPlayerSlots;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -17,6 +19,16 @@ final class RTInventoryClicks {
     private static long depositToken;
 
     private RTInventoryClicks() {}
+
+    // Match the ME terminal's "+" label to the action of an ordinary left-click.
+    static boolean craftOnLeftClick(RTEntry entry, ViewItems view) {
+        return entry.craftable() && (view == ViewItems.CRAFTABLE || entry.amount() == 0);
+    }
+
+    static boolean requestsCrafting(RTEntry entry, ViewItems view, int button, boolean shift) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) return entry.craftable();
+        return button == GLFW.GLFW_MOUSE_BUTTON_LEFT && !shift && craftOnLeftClick(entry, view);
+    }
 
     static boolean press(Screen screen, double x, double y, int button, boolean altOnly) {
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;

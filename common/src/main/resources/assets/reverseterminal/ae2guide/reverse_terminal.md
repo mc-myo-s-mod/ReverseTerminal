@@ -31,12 +31,16 @@ Use the top button on the left to change the sort order. Right-click it to rever
 
 - **Alt + left-click** a stack in your inventory or hotbar with an empty cursor to store it in the ME network. Any items that do not fit stay in the slot.
 - To store an item held on the cursor, click an item slot or an empty slot in the terminal. Left-click to store the stack or right-click to store one.
-- With an empty cursor, left-click a stored item to take a stack or right-click to take one. **Shift + left-click** sends the stack to your inventory.
+- With an empty cursor in the default view, left-click a stored item to take up to a stack or right-click to take one. **Shift + left-click** moves items directly to your inventory, even in the **Craftable** view.
 - To store just the fluid, hold a filled bucket and right-click an empty terminal slot. The empty bucket stays on the cursor. To refill it, left-click the stored fluid.
 
 ## Request crafting
 
-Middle-click a craftable item or use **Ctrl + left-click**. Enter the quantity, review the ingredients and select a crafting CPU. Click the hammer beside the search field to view running jobs. Its number shows how many crafting CPUs are busy.
+With an empty cursor, **middle-click** a craftable item to request more. If the item is out of stock, you can also **left-click** it.
+
+To request crafts with a left-click even when items are in stock, use the second button on the left toolbar to switch to **Craftable**. A **+** replaces the stack count in this view.
+
+Enter the quantity, review the ingredients and select a crafting CPU. Click the hammer beside the search field to view running jobs. Its number shows how many crafting CPUs are busy.
 
 ## Move and resize the panel
 

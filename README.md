@@ -59,10 +59,10 @@ A collapsed panel, including one collapsed for lack of space, skips storage upda
 | Sort and filter | Use the left toolbar to select storage types or show only craftable entries. Right-click the sort button to reverse the order. |
 | Deposit from your inventory | With an empty cursor, **Alt + left-click** a stack in your inventory or hotbar. Anything that does not fit stays in the slot. |
 | Deposit from the cursor | Click an empty terminal slot. Left-click stores the stack and right-click stores one item. |
-| Take items | With an empty cursor, left-click for a stack or right-click for one. **Shift + left-click** sends a stack to your inventory. |
+| Take items | In the default view, left-click with an empty cursor for up to a stack or right-click for one. **Shift + left-click** moves items to your inventory in any view. |
 | Move an item into a machine | Pick it up from ME storage, then click the machine’s input slot. |
 | Transfer fluid | Right-click an empty terminal slot with a filled bucket to keep the empty bucket. Left-click a stored fluid with an empty bucket to fill it. |
-| Request autocrafting | Middle-click or **Ctrl + left-click** an entry marked `+`. Choose the amount, review the plan and select a crafting CPU in AE2. |
+| Request autocrafting | **Middle-click** a craftable entry with an empty cursor. **Left-click** also opens the crafting screen when the item is out of stock or the view is set to **Craftable**. |
 | Check progress | Click the hammer beside the search field. Its number counts busy crafting CPUs. |
 
 With an empty cursor, click a stored fluid to borrow a bucket from ME storage. If there is too little fluid to fill it, RT returns the bucket to the network. If the network refuses it, the empty bucket stays on the cursor.
@@ -74,7 +74,9 @@ A storage provider failed before reporting how much it accepted. RT returns any 
 
 </details>
 
-AE2 handles crafting with your network’s patterns, ingredients and CPUs. When you return to the machine, RT restores the search and scroll position.
+Use the second button on the left toolbar to switch to **Craftable**. The `+` moves to the stack count position. Left-click with an empty cursor to request more, even if you already have some in storage.
+
+Choose the amount, review the plan and select a crafting CPU in AE2. When you return to the machine, RT restores your search and scroll position.
 
 ### Move or resize the panel
 

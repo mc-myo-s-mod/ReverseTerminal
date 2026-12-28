@@ -22,7 +22,7 @@ Normal wireless range and power limits apply. Collapsing the panel stops idle ba
 
 ## Floating Terminal
 
-* Search for items and fluids. Use the left toolbar to sort results and filter storage types.
+* Search, sort and filter items and fluids. Switch to **Craftable** with the second button on the left toolbar to see a **+** in place of each stack count.
 * Use AE2's crafting screens and return to your container with your search and scroll position intact.
 * The panel finds free space around the inventory and remembers your layout for each menu type.
 
@@ -31,10 +31,10 @@ Normal wireless range and power limits apply. Collapsing the panel stops idle ba
 | Action | Control |
 | --- | --- |
 | Store items from your inventory | With an empty cursor, **Alt + left-click** a stack or **Alt + drag** across several stacks |
-| Take items from ME storage | **Left-click** for a stack, **right-click** for one item or **Shift + left-click** to move items to your inventory |
+| Take items from ME storage | In the default view, **left-click** for a stack or **right-click** for one item. **Shift + left-click** moves items to your inventory in any view. |
 | Empty a bucket | **Right-click** an empty ME slot with a filled bucket |
 | Fill a bucket | **Left-click** a stored fluid with an empty bucket |
-| Request autocrafting | **Middle-click** or **Ctrl + left-click** an entry marked with **+** |
+| Request autocrafting | **Middle-click** a craftable item with an empty cursor. **Left-click** also works when the item is out of stock or the view is set to **Craftable**. |
 | Check crafting jobs | Click the hammer beside the search field |
 | Move or resize the panel | Drag the gap beside the search field or the bottom-right corner |
 | Reset position and size | **Middle-click** the gap beside the search field |

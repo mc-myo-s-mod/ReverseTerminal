@@ -483,6 +483,7 @@ public abstract class RTOverlay extends FloatingPanel {
         int hovered = hoveredCell = cellAt(x, y);
         style.grid(graphics, placement);
         graphics.scrollbar(scrollbar, x, y);
+        var view = session.preferences.sort.getSortDisplay();
         int cells = placement.columns() * placement.rows();
         if (displayed.length != cells) displayed = new RTEntry[cells];
         for (int index = 0; index < cells; ++index) {
@@ -493,12 +494,12 @@ public abstract class RTOverlay extends FloatingPanel {
             RTEntry entry = displayed[index] = visibleEntry(index);
             if (entry != null) {
                 graphics.keyIcon(entry, iconX, iconY);
-                if (entry.amount() > 0) {
+                if (RTInventoryClicks.craftOnLeftClick(entry, view)) {
+                    graphics.smallRight("+", cell.right() - 1, cell.bottom() - 7);
+                } else if (entry.amount() > 0) {
                     if (entry.craftable()) graphics.craftable(iconX, iconY);
                     graphics.smallRight(entry.key().formatAmount(entry.amount(), AmountFormat.SLOT),
                             cell.right() - 1, cell.bottom() - 7);
-                } else if (entry.craftable()) {
-                    graphics.smallRight("+", cell.right() - 1, cell.bottom() - 7);
                 }
             }
         }
@@ -613,7 +614,8 @@ public abstract class RTOverlay extends FloatingPanel {
             return;
         }
         unfocus();
-        session.setPaused(shiftDown());
+        boolean shift = shiftDown();
+        session.setPaused(shift);
         filter();
         if (placement.track().contains(x, y)) {
             scrollbar.onMouseDown(new Point((int) x, (int) y), button);
@@ -636,18 +638,18 @@ public abstract class RTOverlay extends FloatingPanel {
         if (hasCarried && (left || right) && !nonItem) {
             session.send(left ? RTAction.PUT_ALL : RTAction.PUT_ONE, -1);
         } else if (entry != null) {
-            if (!hasCarried && entry.craftable()
-                    && (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE || (left && (controlDown() || entry.amount() == 0)))) {
+            if (!hasCarried && RTInventoryClicks.requestsCrafting(entry,
+                    session.preferences.sort.getSortDisplay(), button, shift)) {
                 openCrafting(RTAction.OPEN_CRAFT_AMOUNT, entry.id());
-            } else if (entry.amount() > 0 && (left || right) && !controlDown()) {
+            } else if (entry.amount() > 0 && (left || right)) {
                 if (nonItem) {
                     if (left) {
-                        boolean toPlayer = shiftDown() && !hasCarried && entry.key() instanceof AEFluidKey;
+                        boolean toPlayer = shift && !hasCarried && entry.key() instanceof AEFluidKey;
                         session.send(toPlayer ? RTAction.QUICK_TAKE : RTAction.FILL, entry.id());
                     }
                 } else {
-                    var action = left ? (shiftDown() ? RTAction.QUICK_TAKE : RTAction.TAKE_STACK)
-                            : (shiftDown() ? RTAction.TAKE_HALF : RTAction.TAKE_ONE);
+                    var action = left ? (shift ? RTAction.QUICK_TAKE : RTAction.TAKE_STACK)
+                            : (shift ? RTAction.TAKE_HALF : RTAction.TAKE_ONE);
                     session.send(action, entry.id());
                 }
             }
@@ -761,7 +763,6 @@ public abstract class RTOverlay extends FloatingPanel {
     }
 
     abstract boolean shiftDown();
-    abstract boolean controlDown();
     abstract void pressKey(EditBox field, int key, int scan, int modifiers);
     abstract void typeCharacter(EditBox field, int codePoint, int modifiers);
 
