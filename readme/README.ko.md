@@ -18,6 +18,8 @@ RT는 AE2와 주 버전 번호를 맞춥니다. 각 Minecraft 모듈의 `gradle.
 
 ## 제작과 배치
 
+크리에이티브 모드에서는 **Myotus** 탭과 **AE2** 탭에서 **ME 리버스 터미널**을 찾을 수 있습니다. AE2WTLib을 설치하면 두 탭에 **리버스 터미널 카드**도 표시됩니다.
+
 1. ME 터미널(`ae2:terminal`), 형성 코어(`ae2:formation_core`), 소멸 코어(`ae2:annihilation_core`), 충전된 엔더 진주(`myotus:charged_ender_pearl`)를 한 개씩 아무 순서로 조합합니다. 플레이어의 2×2 제작창에서도 만들 수 있습니다.
 2. 기계와 맞닿을 ME 케이블 면에 ME 리버스 터미널(`reverseterminal:reverse_terminal`)을 부착합니다. 앞면의 화살표와 테두리는 케이블 색을 따릅니다. 파트가 향한 바로 옆 칸에 기계를 놓습니다.
 3. 전원과 사용 가능한 ME 채널 하나를 연결합니다. RT의 유휴 소비량은 0.5 AE/t입니다.
