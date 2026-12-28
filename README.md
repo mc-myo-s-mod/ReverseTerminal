@@ -64,8 +64,10 @@ A collapsed panel, including one collapsed for lack of space, skips storage upda
 | Take items | In the default view, left-click with an empty cursor for up to a stack or right-click for one. **Shift + left-click** moves items to your inventory in any view. |
 | Move an item into a machine | Pick it up from ME storage, then click the machine’s input slot. |
 | Transfer fluid | Right-click an empty terminal slot with a filled bucket to keep the empty bucket. Left-click a stored fluid with an empty bucket to fill it. |
-| Request autocrafting | **Middle-click** a craftable entry with an empty cursor. **Left-click** also opens the crafting screen when the item is out of stock or the view is set to **Craftable**. |
+| Request autocrafting | **Middle-click** a craftable item or **left-click** it in **Craftable** view. In the default view, left-clicking a `+` entry with an empty cursor opens crafting only if the network cannot supply the item. |
 | Check progress | Click the hammer beside the search field. Its number counts busy crafting CPUs. |
+
+**MEGA Cells.** Fit a Bulk Item Cell with a Compression Card and connect a Decompression Module to the network. Even if all your iron is stored as blocks, the ingot entry can show `+`. In the default view, **left-click** it to unpack ingots onto your cursor, **Shift + left-click** to send them to your inventory, or **right-click** for one ingot. Update RT on both the client and server for the left-click behavior.
 
 With an empty cursor, click a stored fluid to borrow a bucket from ME storage. If there is too little fluid to fill it, RT returns the bucket to the network. If the network refuses it, the empty bucket stays on the cursor.
 
@@ -118,9 +120,9 @@ RT follows the major version of AE2. Each Minecraft module sets its own `mod_ver
 
 | Minecraft | RT | Loader | Java | AE2 | Myotus |
 | --- | --- | --- | --- | --- | --- |
-| [1.20.1](forge-1-20-1/gradle.properties) | `15.0.0` | Forge 47.4.17 | 17 | 15.4.10 | `15.2.0` |
-| [1.21.1](neoforge-1-21-1/gradle.properties) | `19.0.0` | NeoForge 21.1.219 | 21 | 19.2.17 | `19.2.0` |
-| [26.1.2](neoforge-26-1-2/gradle.properties) | `26.0.0` | NeoForge 26.1.2.100 | 25 | 26.1.15-beta | `26.1.0` |
+| [1.20.1](forge-1-20-1/gradle.properties) | `15.0.1` | Forge 47.4.17 | 17 | 15.4.10 | `15.2.0` |
+| [1.21.1](neoforge-1-21-1/gradle.properties) | `19.0.1` | NeoForge 21.1.219 | 21 | 19.2.17 | `19.2.0` |
+| [26.1.2](neoforge-26-1-2/gradle.properties) | `26.0.1` | NeoForge 26.1.2.100 | 25 | 26.1.15-beta | `26.1.0` |
 
 Run the root wrapper with JDK 21 and make Java 17, 21 and 25 available as toolchains. Myotus is available from Maven Central. The root build forwards 26.1.2 tasks to that module’s Gradle 9 wrapper.
 
@@ -135,7 +137,7 @@ Add `-PrtWireless=true` to development runs to load AE2WTLib and Curios. For rec
 
 [Check](.github/workflows/check.yml) builds and tests all three targets on branch pushes, pull requests and manual runs. The JARs and JUnit results are available for seven days.
 
-[Publish GitHub Release](.github/workflows/publish-release.yml) runs only when you publish a GitHub Release. Pushing a tag alone does not publish anything. Select a commit on the default branch and use one release per Minecraft version, for example `v1.20.1-15.0.0`, `v1.21.1-19.0.0` or `v26.1.2-26.0.0`. The release tag must match the Minecraft version and `mod_version` in the selected module’s `gradle.properties`. The leading `v` is optional. Hotfixes can use `-hotfix` or `-hotfix1`.
+[Publish GitHub Release](.github/workflows/publish-release.yml) runs only when you publish a GitHub Release. Pushing a tag alone does not publish anything. Select a commit on the default branch and use one release per Minecraft version, for example `v1.20.1-15.0.1`, `v1.21.1-19.0.1` or `v26.1.2-26.0.1`. The release tag must match the Minecraft version and `mod_version` in the selected module’s `gradle.properties`. The leading `v` is optional. Hotfixes can use `-hotfix` or `-hotfix1`.
 
 The workflow attaches the tested JAR to the published release. Pre-releases publish as betas on configured platforms. Write the release notes in the GitHub Release body or provide a non-empty `CHANGELOG.md` at the repository root.
 

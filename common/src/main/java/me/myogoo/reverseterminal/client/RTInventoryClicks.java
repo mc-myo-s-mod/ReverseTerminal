@@ -4,6 +4,7 @@ import java.lang.ref.WeakReference;
 
 import appeng.api.config.ViewItems;
 import me.myogoo.myotus.api.client.FloatingPanels;
+import me.myogoo.reverseterminal.RTAction;
 import me.myogoo.reverseterminal.RTEntry;
 import me.myogoo.reverseterminal.RTPlayerSlots;
 import net.minecraft.client.Minecraft;
@@ -11,6 +12,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
+import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 final class RTInventoryClicks {
@@ -20,7 +22,7 @@ final class RTInventoryClicks {
 
     private RTInventoryClicks() {}
 
-    // Match the ME terminal's "+" label to the action of an ordinary left-click.
+    // Show the crafting label for an empty craftable entry or in Craftable view.
     static boolean craftOnLeftClick(RTEntry entry, ViewItems view) {
         return entry.craftable() && (view == ViewItems.CRAFTABLE || entry.amount() == 0);
     }
@@ -28,6 +30,22 @@ final class RTInventoryClicks {
     static boolean requestsCrafting(RTEntry entry, ViewItems view, int button, boolean shift) {
         if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) return entry.craftable();
         return button == GLFW.GLFW_MOUSE_BUTTON_LEFT && !shift && craftOnLeftClick(entry, view);
+    }
+
+    /** An item row with an empty cursor. A Bulk Cell may supply items even when it lists none. */
+    @Nullable
+    static RTAction itemAction(RTEntry entry, ViewItems view, int button, boolean shift, boolean supportsTakeOrCraft) {
+        if (requestsCrafting(entry, view, button, shift)) {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && view == ViewItems.ALL && supportsTakeOrCraft) {
+                return RTAction.TAKE_OR_CRAFT;
+            }
+            return RTAction.OPEN_CRAFT_AMOUNT;
+        }
+        return switch (button) {
+            case GLFW.GLFW_MOUSE_BUTTON_LEFT -> shift ? RTAction.QUICK_TAKE : RTAction.TAKE_STACK;
+            case GLFW.GLFW_MOUSE_BUTTON_RIGHT -> shift ? RTAction.TAKE_HALF : RTAction.TAKE_ONE;
+            default -> null;
+        };
     }
 
     static boolean press(Screen screen, double x, double y, int button, boolean altOnly) {

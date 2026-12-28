@@ -19,6 +19,25 @@ import net.minecraft.network.FriendlyByteBuf;
 
 final class RTWireTest {
     @Test
+    void takeOrCraftRequiresAnExplicitFeatureInTheOpening() {
+        for (long previous : new long[]{0, 47}) {
+            var opening = RTUpdate.opening(9, 42, 6, 0x123456, true, false, previous, true);
+            assertTrue(opening.supportsTakeOrCraft());
+            assertEquals(previous == 0 ? 5 : 13, opening.data().length);
+            // Protocol 6 prior to on-demand extraction used only the low five bits.
+            var legacy = opening.data().clone();
+            legacy[0] &= 0x1f;
+            var oldServer = new RTUpdate(9, 42, opening.kind(), legacy);
+            assertFalse(oldServer.supportsTakeOrCraft());
+            assertEquals(opening.side(), oldServer.side());
+            assertEquals(opening.previousSession(), oldServer.previousSession());
+            assertTrue(oldServer.supportsPlayerSlotDeposit());
+            assertFalse(new RTUpdate(9, 42, RTUpdate.Kind.DELTA, opening.data()).supportsTakeOrCraft());
+            assertFalse(new RTUpdate(9, 42, opening.kind(), new byte[]{32}).supportsTakeOrCraft());
+        }
+    }
+
+    @Test
     void wirelessRoutesAreDistinctFromFacesAndRequireAnExplicitFlag() {
         for (int route : new int[]{ RTUpdate.FIRST_WIRELESS, RTUpdate.FIRST_WIRELESS + 1, RTUpdate.MAX_ROUTE }) {
             var update = RTUpdate.opening(42, 6, route, 0x905acf, false, true, 99L);

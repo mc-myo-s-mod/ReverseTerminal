@@ -629,24 +629,29 @@ public abstract class RTOverlay extends FloatingPanel {
         var entry = displayedEntry(index);
         boolean hasCarried = !carried.isEmpty();
         boolean nonItem = entry != null && entry.stack().isEmpty();
-        if (hasCarried && (left || right) && !nonItem) {
-            session.send(left ? RTAction.PUT_ALL : RTAction.PUT_ONE, -1);
-        } else if (entry != null) {
-            if (!hasCarried && RTInventoryClicks.requestsCrafting(entry,
-                    session.preferences.sort.getSortDisplay(), button, shift)) {
+        if (hasCarried && !nonItem) {
+            if (left || right) session.send(left ? RTAction.PUT_ALL : RTAction.PUT_ONE, -1);
+            return;
+        }
+        if (entry == null) return;
+
+        var view = session.preferences.sort.getSortDisplay();
+        if (nonItem) {
+            if (!hasCarried && RTInventoryClicks.requestsCrafting(entry, view, button, shift)) {
                 openCrafting(RTAction.OPEN_CRAFT_AMOUNT, entry.id());
-            } else if (entry.amount() > 0 && (left || right)) {
-                if (nonItem) {
-                    if (left) {
-                        boolean toPlayer = shift && !hasCarried && entry.key() instanceof AEFluidKey;
-                        session.send(toPlayer ? RTAction.QUICK_TAKE : RTAction.FILL, entry.id());
-                    }
-                } else {
-                    var action = left ? (shift ? RTAction.QUICK_TAKE : RTAction.TAKE_STACK)
-                            : (shift ? RTAction.TAKE_HALF : RTAction.TAKE_ONE);
-                    session.send(action, entry.id());
-                }
+            } else if (left && entry.amount() > 0) {
+                boolean toPlayer = shift && !hasCarried && entry.key() instanceof AEFluidKey;
+                session.send(toPlayer ? RTAction.QUICK_TAKE : RTAction.FILL, entry.id());
             }
+            return;
+        }
+
+        var action = RTInventoryClicks.itemAction(entry, view, button, shift, session.supportsTakeOrCraft);
+        if (action == RTAction.OPEN_CRAFT_AMOUNT || action == RTAction.TAKE_OR_CRAFT) {
+            // Either request may replace the machine screen. Preserve its state before sending.
+            openCrafting(action, entry.id());
+        } else if (action != null) {
+            session.send(action, entry.id());
         }
     }
 

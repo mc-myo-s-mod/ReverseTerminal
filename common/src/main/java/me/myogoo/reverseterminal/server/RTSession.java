@@ -181,7 +181,17 @@ final class RTSession {
                 var available = grid.getStorageService().getInventory().extract(key, count, Actionable.SIMULATE, source);
                 count = (int) ((available + 1) / 2);
             }
+            // The cell, not its displayed remainder, decides how much can be extracted.
+            // A single powered request also handles partial stacks and compression cutoffs.
             int extracted = extract(item, count, source);
+            if (extracted == 0 && action == RTAction.TAKE_OR_CRAFT) {
+                if (host.current() && matches(request.session()) && stream.acceptsRow(request.viewId())
+                        && menu.getCarried().isEmpty() && candidateGrid() == grid && target.canAct()
+                        && grid.getCraftingService().isCraftable(item)) {
+                    RTSessions.openCrafting(host, target, grid, item);
+                }
+                return;
+            }
             if (extracted <= 0) return;
             menu.setCarried(item.toStack(extracted));
         }

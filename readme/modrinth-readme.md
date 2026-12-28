@@ -34,7 +34,7 @@ Normal wireless range and power limits apply. Collapsing the panel stops idle ba
 | Take items from ME storage | In the default view, **left-click** for a stack or **right-click** for one item. **Shift + left-click** moves items to your inventory in any view. |
 | Empty a bucket | **Right-click** an empty ME slot with a filled bucket |
 | Fill a bucket | **Left-click** a stored fluid with an empty bucket |
-| Request autocrafting | **Middle-click** a craftable item with an empty cursor. **Left-click** also works when the item is out of stock or the view is set to **Craftable**. |
+| Request autocrafting | **Middle-click** a craftable item or **left-click** it in **Craftable** view. In the default view, left-clicking a `+` entry with an empty cursor opens crafting only if the network cannot supply the item. |
 | Check crafting jobs | Click the hammer beside the search field |
 | Move or resize the panel | Drag the gap beside the search field or the bottom-right corner |
 | Reset position and size | **Middle-click** the gap beside the search field |

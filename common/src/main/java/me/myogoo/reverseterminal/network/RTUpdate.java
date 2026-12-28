@@ -13,6 +13,7 @@ public record RTUpdate(int menuId, long session, Kind kind, byte[] data) {
     private static final byte MINIMIZED = 4;
     private static final byte WIRELESS = 8;
     private static final byte INITIAL_PANEL = 16;
+    private static final byte FEATURE_TAKE_OR_CRAFT = 32;
     public static final int FIRST_WIRELESS = 6;
     public static final int MAX_ROUTE = Byte.MAX_VALUE;
     private static final int COLOR_BYTES = 3;
@@ -43,7 +44,8 @@ public record RTUpdate(int menuId, long session, Kind kind, byte[] data) {
             boolean minimized, long previous, boolean initialPanel) {
         if (route < 0 || route > MAX_ROUTE) throw new IllegalArgumentException("Invalid terminal route");
         var info = ByteBuffer.allocate(previous == 0 ? OPEN_BYTES : RESUME_BYTES);
-        info.put((byte) (FEATURE_PUT_PLAYER_SLOT | (primary ? PRIMARY : 0) | (minimized ? MINIMIZED : 0)
+        info.put((byte) (FEATURE_PUT_PLAYER_SLOT | FEATURE_TAKE_OR_CRAFT
+                | (primary ? PRIMARY : 0) | (minimized ? MINIMIZED : 0)
                 | (route >= FIRST_WIRELESS ? WIRELESS : 0) | (initialPanel ? INITIAL_PANEL : 0)));
         info.put((byte) route);
         info.put(colorData(color));
@@ -58,6 +60,10 @@ public record RTUpdate(int menuId, long session, Kind kind, byte[] data) {
     public boolean supportsPlayerSlotDeposit() {
         return (kind == Kind.OPEN || kind == Kind.RESUME)
                 && data.length > 0 && (data[0] & FEATURE_PUT_PLAYER_SLOT) != 0;
+    }
+
+    public boolean supportsTakeOrCraft() {
+        return validOpening() && (data[0] & FEATURE_TAKE_OR_CRAFT) != 0;
     }
 
     public int side() {

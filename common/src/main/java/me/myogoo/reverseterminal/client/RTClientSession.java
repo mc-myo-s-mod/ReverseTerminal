@@ -31,6 +31,7 @@ final class RTClientSession {
     final String panelId;
     final boolean primary;
     final boolean initialPanel;
+    final boolean supportsTakeOrCraft;
     final Preferences preferences;
     RTOverlay.View view;
     int cableColor;
@@ -57,6 +58,7 @@ final class RTClientSession {
         cableColor = opening.cableColor();
         minimized = opening.minimized();
         initialPanel = opening.initialPanel();
+        supportsTakeOrCraft = opening.supportsTakeOrCraft();
         craftingReturn = opening.kind() == RTUpdate.Kind.RESUME;
         playerSlotDeposit = opening.supportsPlayerSlotDeposit();
         this.preferences = preferences;
