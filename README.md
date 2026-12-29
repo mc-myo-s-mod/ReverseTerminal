@@ -3,6 +3,17 @@
 </p>
 <h1 align="center">Reverse Terminal</h1>
 <p align="center">
+  <a href="https://www.curseforge.com/minecraft/mc-mods/ae2-reverse-terminal">
+    <img src="https://img.shields.io/curseforge/dt/1898224?style=flat-square&amp;logo=curseforge&amp;label=CurseForge&amp;color=f16436" alt="CurseForge downloads">
+  </a>
+  <a href="https://modrinth.com/mod/iZohLMUc">
+    <img src="https://img.shields.io/badge/Modrinth-00af5c?style=flat-square&amp;logo=modrinth&amp;logoColor=white" alt="Reverse Terminal on Modrinth">
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/github/license/mc-myo-s-mod/ReverseTerminal?style=flat-square&amp;label=License" alt="License: LGPL-3.0">
+  </a>
+</p>
+<p align="center">
   <img src="https://img.shields.io/badge/Forge-1.20.1-43536B?style=flat-square" alt="Forge 1.20.1">
   <img src="https://img.shields.io/badge/NeoForge-1.21.1%20%7C%2026.1.2-D65F25?style=flat-square" alt="NeoForge 1.21.1 and 26.1.2">
 </p>
