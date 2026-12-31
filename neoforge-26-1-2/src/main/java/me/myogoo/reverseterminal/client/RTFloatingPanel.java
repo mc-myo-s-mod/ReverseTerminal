@@ -39,6 +39,11 @@ final class RTFloatingPanel extends RTOverlay {
     }
 
     @Override
+    boolean altDown() {
+        return Minecraft.getInstance().hasAltDown();
+    }
+
+    @Override
     void pressKey(EditBox field, int key, int scan, int modifiers) {
         field.keyPressed(new KeyEvent(key, scan, modifiers));
     }

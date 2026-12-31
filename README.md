@@ -54,7 +54,7 @@ For Minecraft 26.1.2, the Maven Central build of Myotus 26.1.0 targets a screen 
 
 Attach parts from different ME networks to different faces of the same container. Each network gets one panel, even if several parts share that network. Storage, filters and crafting requests belong to the panel you use. With recipe viewer search sync enabled, the panels share the viewer’s query.
 
-Click **−** to collapse the panel into a double-arrow button tinted by its cable. Tabs stack down the left edge of the inventory. For **Alt + left-click**, click the destination panel first. If you haven't selected a panel, the first expanded one receives the stack. An Alt-drag stays on the network you started with. If that panel disappears or folds, the transfer stops until you release the mouse. With all panels collapsed, RT leaves inventory clicks to the machine.
+Click **−** to collapse the panel into a double-arrow button tinted by its cable. By default, tabs stack down the left edge of the inventory. For **Alt + left-click**, click the destination panel first. If you haven't selected a panel, the first expanded one receives the stack. An Alt-drag that starts on an inventory stack stays on the selected network. If that panel disappears or folds, the transfer stops until you release the mouse. With all panels collapsed, RT leaves inventory clicks to the machine.
 
 ## When the storage list loads
 
@@ -99,7 +99,9 @@ RT looks for room around the open container. Drag the gap between the search fie
 
 - Click **−** to collapse the panel. Click its tab to reopen it.
 - Middle-click the gap beside the search field to reset both position and size.
-- Layouts are saved by menu type. A barrel and a small chest share a layout because both use `minecraft:generic_9x3`.
+- Hold **Alt** and drag a collapsed arrow button with the left mouse button to move it. **Alt + middle-click** returns that button to the default stack.
+- Containers that use the same screen class share button positions, even at different block coordinates.
+- Expanded panel layouts are saved by menu type. A barrel and a small chest share a layout because both use `minecraft:generic_9x3`.
 
 The client config at `config/reverseterminal-client.toml` controls resizing and grid limits. The default minimum is 4 columns on 1.20.1 and 1.21.1, and 3 on 26.1.2. All three default to a maximum of 9 columns and 8 rows. RT uses its own row limits and the space available on screen. Changing AE2’s terminal style leaves the floating panel height unchanged.
 

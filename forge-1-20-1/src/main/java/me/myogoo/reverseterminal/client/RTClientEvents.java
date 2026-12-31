@@ -22,7 +22,7 @@ public final class RTClientEvents {
     // Myotus captures the original button. Suppress a second button pressed over a host slot.
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onSecondaryPress(ScreenEvent.MouseButtonPressed.Pre event) {
-        if (RTOverlay.resizing(event.getScreen())) event.setCanceled(true);
+        if (RTOverlay.capturingPointer(event.getScreen())) event.setCanceled(true);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -58,7 +58,7 @@ public final class RTClientEvents {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onInitialEscape(ScreenEvent.KeyPressed.Pre event) {
-        if (RTOverlay.resizing(event.getScreen())
+        if (RTOverlay.capturingPointer(event.getScreen())
                 || RTOverlay.dismissInitialSearch(event.getScreen(), event.getKeyCode())) event.setCanceled(true);
     }
 

@@ -26,7 +26,7 @@ Normal wireless range and power limits apply. Collapsing the panel stops idle ba
 
 * Search, sort and filter items and fluids. Switch to **Craftable** with the second button on the left toolbar to see a **+** in place of each stack count.
 * Use AE2's crafting screens and return to your container with your search and scroll position intact.
-* The panel finds free space around the inventory and remembers your layout for each menu type.
+* Expanded panels find free space around the inventory and remember their layout by menu type. Collapsed buttons stack along the left edge by default. Containers with the same screen class share button positions.
 
 ## Controls
 
@@ -39,6 +39,7 @@ Normal wireless range and power limits apply. Collapsing the panel stops idle ba
 | Request autocrafting | **Middle-click** a craftable item or **left-click** it in **Craftable** view. In the default view, left-clicking a `+` entry with an empty cursor opens crafting only if the network cannot supply the item. |
 | Check crafting jobs | Click the hammer beside the search field |
 | Move or resize the panel | Drag the gap beside the search field or the bottom-right corner |
+| Move a collapsed button | Hold **Alt** and left-drag the arrow button. **Alt + middle-click** resets that button. |
 | Reset position and size | **Middle-click** the gap beside the search field |
 
 With multiple networks open, click the destination panel before using **Alt + left-click**.

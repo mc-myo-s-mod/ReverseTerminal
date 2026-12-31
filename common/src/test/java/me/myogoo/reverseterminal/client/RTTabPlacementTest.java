@@ -83,8 +83,8 @@ class RTTabPlacementTest {
     void minimizeIgnoresSavedGridOffsetAndExpandRestoresIt() {
         var tabs = new RTTabPlacement(RTPanelLayout.grid(RTPanelConfig.DEFAULT, null));
         var context = new PanelPlacement.Context(VIEWPORT, HOST, List.of());
-        assertTrue(tabs.updateDock(CORNER, 0, 0));
-        assertFalse(tabs.updateDock(CORNER, 0, 0));
+        assertTrue(tabs.updateDock(CORNER, 0, 0, List.of()));
+        assertFalse(tabs.updateDock(CORNER, 0, 0, List.of()));
         var grid = tabs.restore(context, 335, 31).orElseThrow();
         tabs.minimize(true);
         assertTrue(tabs.restore(context, 335, 31).isEmpty());
@@ -98,7 +98,7 @@ class RTTabPlacementTest {
     void narrowScreenAutoCollapsesAndReflowsWhenRoomReturns() {
         var host = new PanelRect(34, 8, 176, 166);
         var tabs = new RTTabPlacement(RTPanelLayout.grid(RTPanelConfig.DEFAULT, null));
-        tabs.updateDock(new Edge(34, 8), 0, 0);
+        tabs.updateDock(new Edge(34, 8), 0, 0, List.of());
         var tight = new PanelPlacement.Context(new PanelRect(0, 0, 244, 182), host, List.of());
         assertEquals(new PanelRect(14, 8, 20, 20), tabs.place(tight).orElseThrow());
         assertFalse(tabs.minimized());
@@ -114,12 +114,121 @@ class RTTabPlacementTest {
         var context = new PanelPlacement.Context(VIEWPORT, HOST, List.of(controls));
         var dock = RTTabPlacement.dock(context, edge).orElseThrow();
         assertEquals(new PanelRect(111, 51, 20, 20), dock);
-        tabs.updateDock(edge, 1, 1);
+        tabs.updateDock(edge, 1, 1, List.of());
         var expanded = tabs.place(context).orElseThrow();
         assertFalse(expanded.intersects(dock));
         assertTrue(tabs.restore(context, 20, 51).stream().noneMatch(dock::intersects));
         var second = new PanelPlacement.Context(VIEWPORT, HOST, List.of(controls, expanded));
         assertEquals(dock, RTTabPlacement.dock(second, edge).orElseThrow());
+    }
+
+    @Test
+    void tabPositionUsesTheFullScreenClassAndSeparatesAdditionalRoutes() {
+        class ChestScreen {}
+        String key = RTTabPlacement.screenKey(ChestScreen.class, 1, k -> false);
+        assertEquals(ChestScreen.class.getName(), key);
+        assertEquals(key, RTTabPlacement.screenKey(ChestScreen.class, 5, k -> false));
+        assertEquals(key, RTTabPlacement.screenKey(ChestScreen.class, 6, k -> false));
+        assertNotEquals(key, RTTabPlacement.screenKey(Object.class, 1, k -> false));
+        assertNotEquals(key, RTTabPlacement.screenKey(ChestScreen.class, 1, key::equals));
+        assertNotEquals(RTTabPlacement.screenKey(ChestScreen.class, 1, key::equals),
+                RTTabPlacement.screenKey(ChestScreen.class, 2, key::equals));
+    }
+
+    @Test
+    void movedTabYieldsToTheOnlyGridSpaceAndReturnsWhenRoomIsAvailable() {
+        var grid = RTPanelLayout.grid(RTPanelConfig.DEFAULT, null);
+        var tabs = new RTTabPlacement(grid);
+        var host = new PanelRect(46, 0, 176, 166);
+        var viewport = new PanelRect(0, 0, 350, 166);
+        var edge = new Edge(host.x(), host.y());
+        var moved = new PanelRect(280, 73, 20, 20);
+        var context = new PanelPlacement.Context(viewport, host, List.of());
+        assertTrue(grid.place(new PanelPlacement.Context(viewport, host, List.of(moved))).isEmpty());
+        tabs.updateDock(edge, 0, 0, List.of(moved));
+        assertTrue(tabs.hasReservations());
+        var expanded = tabs.place(context).orElseThrow();
+        assertTrue(expanded.width() > RTTabPlacement.WIDTH);
+        assertTrue(expanded.intersects(moved));
+
+        var peer = new RTTabPlacement(grid);
+        peer.updateDock(edge, 0, 0, List.of());
+        peer.minimize(true);
+        peer.useTabPosition(true);
+        peer.restore(context, moved.x(), moved.y());
+        var stacked = new PanelPlacement.Context(viewport, host, List.of(expanded));
+        assertEquals(new PanelRect(26, 0, 20, 20), peer.place(stacked).orElseThrow());
+        var wide = new PanelPlacement.Context(VIEWPORT, host, List.of());
+        var reflowed = tabs.place(wide).orElseThrow();
+        assertTrue(reflowed.width() > RTTabPlacement.WIDTH);
+        assertFalse(reflowed.intersects(moved));
+        peer.restore(wide, moved.x(), moved.y());
+        assertEquals(moved, peer.place(new PanelPlacement.Context(VIEWPORT, host, List.of(reflowed))).orElseThrow());
+    }
+
+    @Test
+    void manualPositionMovesOnlyTheTabAndResetReturnsToTheDock() {
+        var tabs = new RTTabPlacement(RTPanelLayout.grid(RTPanelConfig.DEFAULT, null));
+        var context = new PanelPlacement.Context(VIEWPORT, HOST, List.of());
+        tabs.updateDock(CORNER, 0, 0, List.of());
+        var grid = tabs.restore(context, 335, 31).orElseThrow();
+        tabs.minimize(true);
+        tabs.useTabPosition(true);
+        var saved = new PanelRect(385, 203, 20, 20);
+        assertTrue(tabs.restore(context, saved.x(), saved.y()).isEmpty());
+        assertEquals(saved, tabs.place(context).orElseThrow());
+        assertEquals(saved, tabs.preferredTab());
+        assertFalse(tabs.needsSpace());
+
+        // Myotus omits restore after a reset or an out-of-view origin.
+        assertEquals(new PanelRect(132, 51, 20, 20), tabs.place(context).orElseThrow());
+        assertNull(tabs.preferredTab());
+        tabs.minimize(false);
+        tabs.useTabPosition(false);
+        assertEquals(grid, tabs.restore(context, 335, 31).orElseThrow());
+    }
+
+    @Test
+    void tabFallsBackAroundTheHostControlsAndPeersWithoutForgettingItsPreference() {
+        var tabs = new RTTabPlacement(RTPanelLayout.grid(RTPanelConfig.DEFAULT, null));
+        tabs.updateDock(CORNER, 0, 0, List.of());
+        tabs.minimize(true);
+        tabs.useTabPosition(true);
+        var context = new PanelPlacement.Context(VIEWPORT, HOST, List.of());
+        var dock = new PanelRect(132, 51, 20, 20);
+        for (var blocked : List.of(HOST, new PanelRect(470, 43, 20, 20), new PanelRect(53, 265, 20, 20))) {
+            tabs.restore(context, blocked.x(), blocked.y());
+            assertEquals(dock, tabs.place(context).orElseThrow());
+            assertNull(tabs.preferredTab());
+        }
+        var saved = new PanelRect(68, 40, 20, 20);
+        var obstacle = new PanelPlacement.Context(VIEWPORT, HOST, List.of(saved));
+        tabs.restore(obstacle, saved.x(), saved.y());
+        assertEquals(dock, tabs.place(obstacle).orElseThrow());
+        assertNull(tabs.preferredTab());
+
+        // Restore sees only machine controls. Automatic placement also sees earlier panels.
+        tabs.restore(context, saved.x(), saved.y());
+        assertEquals(dock, tabs.place(obstacle).orElseThrow());
+        tabs.restore(context, saved.x(), saved.y());
+        assertEquals(saved, tabs.place(context).orElseThrow());
+    }
+
+    @Test
+    void movingATemporarilyCollapsedTabDoesNotKeepTheGridClosed() {
+        var tabs = new RTTabPlacement(RTPanelLayout.grid(RTPanelConfig.DEFAULT, null));
+        var host = new PanelRect(34, 8, 176, 166);
+        var tight = new PanelPlacement.Context(new PanelRect(0, 0, 244, 182), host, List.of());
+        tabs.updateDock(new Edge(34, 8), 0, 0, List.of());
+        tabs.useTabPosition(true);
+        tabs.restore(tight, 222, 98);
+        assertEquals(new PanelRect(222, 98, 20, 20), tabs.place(tight).orElseThrow());
+        assertFalse(tabs.minimized());
+        assertTrue(tabs.needsSpace());
+        var wide = new PanelPlacement.Context(VIEWPORT, HOST, List.of());
+        tabs.restore(wide, 350, 98);
+        assertTrue(tabs.place(wide).orElseThrow().width() > RTTabPlacement.WIDTH);
+        assertNull(tabs.preferredTab());
     }
 
     @Test

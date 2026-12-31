@@ -1,7 +1,9 @@
 package me.myogoo.reverseterminal.client;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import me.myogoo.myotus.api.client.PanelPlacement;
 import me.myogoo.myotus.api.client.PanelRect;
@@ -49,19 +51,39 @@ final class RTTabPlacement implements PanelPlacement {
     private Edge edge;
     private int reserved;
     private int later;
+    private List<PanelRect> movedTabs = List.of();
     private boolean minimized;
+    private boolean tabPosition;
+    private PanelRect pendingTab;
+    private PanelRect preferredTab;
     private Context tabContext;
 
     RTTabPlacement(PanelPlacement grid) {
         this.grid = grid;
     }
 
+    // A lone panel always uses the class key, even if the original network went offline.
+    static String screenKey(Class<?> screenClass, int route, Predicate<String> inUse) {
+        String key = screenClass.getName();
+        return inUse.test(key) ? key + "/route/" + route : key;
+    }
+
+    boolean usingTabPosition() { return tabPosition; }
+    PanelRect preferredTab() { return preferredTab; }
+
+    void useTabPosition(boolean value) {
+        tabPosition = value;
+        pendingTab = null;
+        preferredTab = null;
+    }
+
     boolean minimized() { return minimized; }
-    boolean hasReservations() { return reserved > 0; }
+    boolean hasReservations() { return reserved > 0 || !movedTabs.isEmpty(); }
     void minimize(boolean value) { minimized = value; }
 
-    boolean updateDock(Edge next, int total, int after) {
-        if (next.equals(edge) && total == reserved && after == later) return false;
+    boolean updateDock(Edge next, int total, int after, List<PanelRect> moved) {
+        if (next.equals(edge) && total == reserved && after == later && movedTabs.equals(moved)) return false;
+        movedTabs = List.copyOf(moved);
         edge = next;
         reserved = total;
         later = after;
@@ -70,6 +92,11 @@ final class RTTabPlacement implements PanelPlacement {
 
     @Override
     public Optional<PanelRect> place(Context context) {
+        // Only consume a restore from this layout. Myotus skips restore when a
+        // preference is reset or its origin no longer fits the viewport.
+        var saved = pendingTab;
+        pendingTab = null;
+        preferredTab = null;
         if (!minimized) {
             // The automatic context already contains preceding panels. Reserve the remaining tabs
             // after accounting for real machine widgets, e.g. a Sophisticated Storage upgrade strip.
@@ -83,18 +110,34 @@ final class RTTabPlacement implements PanelPlacement {
             }
         }
         tabContext = context;
+        preferredTab = saved;
+        if (saved != null && context.fits(saved)) return Optional.of(saved);
         return dock(context, edge);
     }
 
     @Override
     public Optional<PanelRect> restore(Context context, int x, int y) {
+        // Myotus restores the host-relative offset before adding peers. Defer the tab
+        // choice to place() so we respect earlier panels and can re-expand on resize.
+        if (tabPosition) {
+            var tab = new PanelRect(x, y, WIDTH, HEIGHT);
+            pendingTab = context.fits(tab) ? tab : null;
+            return Optional.empty();
+        }
         // Myotus omits peer rectangles while restoring a saved drag. Protect the whole dock here.
         return minimized ? Optional.empty() : grid.restore(reserve(context, reserved), x, y);
     }
 
     private Context reserve(Context context, int count) {
-        if (count == 0) return context;
+        if (count == 0 && movedTabs.isEmpty()) return context;
         var occupied = new ArrayList<>(context.obstacles());
+        // A moved tab has priority over the default dock, but can yield the only space for a grid.
+        for (var tab : movedTabs) {
+            if (context.fits(tab)) occupied.add(tab);
+        }
+        if (occupied.size() > context.obstacles().size()) {
+            context = new Context(context.viewport(), context.host(), occupied, context.allowOverlap());
+        }
         for (int i = 0; i < count; i++) {
             var next = dock(context, edge);
             if (next.isEmpty()) break;

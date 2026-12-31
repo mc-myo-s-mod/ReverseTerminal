@@ -32,7 +32,7 @@ The terminal's range and power limits apply. Collapse the panel to stop its idle
 
 Attach parts from different ME networks to different faces of the same container. Each network gets one panel, even if several parts share that network.
 
-Click **−** to collapse the panel into a double-arrow button tinted by its cable. Tabs stack down the left edge of the inventory.
+Click **−** to collapse the panel into a double-arrow button tinted by its cable. By default, tabs stack down the left edge of the inventory.
 
 ## Store items with Alt
 
@@ -42,7 +42,17 @@ If several panels are open, click the destination panel first. If you haven't se
 
 ## Move and resize the panel
 
-Drag the gap between the search field and the minimize button to move the panel. Drag the bottom-right corner to resize it. Middle-click the gap to reset both the position and size. Click the minus button to collapse the panel, then click its tab to reopen it.
+Drag the gap between the search field and the minimize button to move the panel. Drag the bottom-right corner to resize it. Middle-click the gap to reset both the position and size. Expanded panels remember their layout by menu type.
+
+## Move the button while the panel is collapsed
+
+When you collapse the panel, an arrow button stays on screen.
+
+- Hold **Alt** and drag the button with the left mouse button to move it without opening the panel.
+- **Alt + middle-click** to reset just that button to its default position.
+- **Left-click** to reopen the panel.
+
+Machines and containers that use the same screen class share the button position.
 
 ## Induction Card
 
