@@ -38,7 +38,10 @@ dependencies {
     implementation "org.appliedenergistics:appliedenergistics2:${ae2_version}"
     implementation "org.appliedenergistics:guideme:${guideme_version}"
     def emi = modern ? "maven.modrinth:pf-emi:${emi_version}" : "dev.emi:emi-neoforge:${emi_version}"
-    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
+    // Use the packaged JEI classes for the optional layout hook and parity tests only.
+    def jei = "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
+    compileOnly("${jei}@jar") { transitive = false }
+    testImplementation("${jei}@jar") { transitive = false }
     compileOnly emi
     compileOnly "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}"
     compileOnly "dev.architectury:architectury-neoforge:${architectury_version}"
@@ -50,7 +53,7 @@ dependencies {
             transitive = false
         }
     }
-    if (viewer == 'jei') modDevRuntimeDependencies "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
+    if (viewer == 'jei') modDevRuntimeDependencies jei
     if (viewer == 'emi') modDevRuntimeDependencies emi
     if (viewer == 'rei') {
         modDevRuntimeDependencies "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}"

@@ -173,7 +173,9 @@ ExtendedAE Plus가 Jade에 추가하는 표시입니다. 조준한 블록 또는
 
 1.20.1과 1.21.1에서는 JEI, EMI, REI와 양방향 검색을 사용할 수 있습니다. 26.1.2의 AE2 26.1.10-beta는 JEI 검색만 연결합니다. 이 버전에서 REI 또는 PF-EMI만 설치한 경우 RT 검색창은 독립적으로 동작하고 외부 검색과 검색 동기화 옵션은 표시되지 않습니다.
 
-1.21.1의 Sophisticated Core 1.4.80.2194는 JEI를 함께 설치할 때 19.32.0.359 이상을 요구합니다. 개발 환경에서 이 조합을 실행하려면 `-Precipe_viewer=jei -Pjei_version=19.70.0.462`를 사용하세요. RT 자체는 JEI가 없어도 동작합니다.
+JEI가 배치 후보마다 슬롯 목록을 만드는 버전에서는 RT가 [JEI #4675](https://github.com/mezz/JustEnoughItems/pull/4675)의 최적화를 적용합니다. RT 패널이 열리기 전에도 복잡한 화면에서 북마크 배치를 계산하는 비용이 줄어듭니다. JEI에서 해당 목록 생성 호출을 제거하면 RT의 임시 패치도 작동하지 않습니다.
+
+1.21.1의 Sophisticated Core 1.4.80.2194는 JEI를 함께 설치할 때 19.32.0.359 이상을 요구합니다. 개발 환경에서는 `-Precipe_viewer=jei`로 모듈에 지정된 버전을 사용하세요. RT 자체는 JEI가 없어도 동작합니다.
 
 26.1.2의 Sophisticated Storage 1.5.112.2123과 REI 26.1.819 조합에서는 접속 직후 처음 연 통에서 REI 목록이 보이지 않고 R과 U도 작동하지 않는 문제가 있습니다. RT 0.4.0은 RT가 연결된 Sophisticated 화면에서 REI의 배경 그리기 단계가 생략됐을 때만 그리기를 보완합니다. 첫 통에서 목록, R·U, Ctrl+O로 숨기기와 다시 표시하기를 확인했습니다.
 
@@ -192,7 +194,7 @@ Myotus는 Maven Central에서 받을 수 있습니다. SophisticatedCore, CoFH C
 ```bat
 gradlew.bat compileJava test build --console=plain
 gradlew.bat :forge-1-20-1:test --console=plain
-gradlew.bat :neoforge-1-21-1:runClient -Precipe_viewer=jei -Pjei_version=19.70.0.462 --console=plain
+gradlew.bat :neoforge-1-21-1:runClient -Precipe_viewer=jei --console=plain
 gradlew.bat :neoforge-26-1-2:runServer --console=plain
 ```
 

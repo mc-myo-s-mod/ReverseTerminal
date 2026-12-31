@@ -121,6 +121,8 @@ Open a placed backpack by right-clicking the block. Opening it from your invento
 
 **Recipe viewers.** Hover over an item or fluid and press **R** for recipes or **U** for uses. Two-way search works with JEI, EMI and REI on 1.20.1 and 1.21.1. On 26.1.2, JEI supports search sync. REI and PF-EMI support lookups with a separate search field.
 
+**JEI layout performance.** On JEI versions that build a slot list for every candidate grid, RT temporarily backports [JEI #4675](https://github.com/mezz/JustEnoughItems/pull/4675). This speeds up bookmark placement on crowded screens, even before an RT panel opens. Once JEI removes that list-building call, RT leaves the calculation to JEI.
+
 **Power transfer.** With [Applied Flux](https://modrinth.com/mod/appflux), right-click the **part** with an empty hand and insert an **Induction Card**. Set the side of the machine touching the part to accept power from the ME network. If the machine covers the part, install the card before placing the machine.
 
 ### If the panel is missing
@@ -141,7 +143,7 @@ Run the root wrapper with JDK 21 and make Java 17, 21 and 25 available as toolch
 
 ```powershell
 cmd.exe /c "gradlew.bat compileJava test build --console=plain"
-cmd.exe /c "gradlew.bat :neoforge-1-21-1:runClient -Precipe_viewer=jei -Pjei_version=19.70.0.462 --console=plain"
+cmd.exe /c "gradlew.bat :neoforge-1-21-1:runClient -Precipe_viewer=jei --console=plain"
 ```
 
 Add `-PrtWireless=true` to development runs to load AE2WTLib and Curios. For recipe viewers, `-Precipe_viewer` accepts `none` (default), `jei`, `emi` or `rei`. Each module writes its JAR to `build/libs/`.
